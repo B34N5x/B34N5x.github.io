@@ -3,7 +3,9 @@
  * Licensed under the Apache License, Version 2.0 (see /LICENSE).
  * Read-only XRPL BatchChecker. Never asks for, accepts or stores a seed or secret.
  * Addresses and hashes stay in memory for this page visit only — never localStorage/sessionStorage/cookies.
- * No innerHTML. Public WebSocket nodes only. Network from the radio (default Testnet).
+ * No innerHTML. Public WebSocket nodes only (rippled/clio tx, account_info, account_tx, server_state).
+ * Network from the radio (default Testnet). No keys, no signing.
+ * Payment lookups show DestinationTag and SourceTag (or "none"). Result-code legend uses xrpl.org wording.
  * Tour UI is self-made (no third-party tour library).
  */
 (function () {
@@ -30,6 +32,60 @@
   var DELAY_MS = 220;
   var REQUEST_TIMEOUT_MS = 6000;
   var RIPPLE_EPOCH = 946684800;
+
+  // Wording follows https://xrpl.org/docs/references/protocol/transactions/transaction-results
+  var RESULT_PREFIX_LEGEND = Object.freeze([
+    Object.freeze({
+      prefix: "tes",
+      title: "Success",
+      text: "The transaction succeeded. This result is only final in a validated ledger."
+    }),
+    Object.freeze({
+      prefix: "tec",
+      title: "Claimed cost only",
+      text: "The transaction did not achieve its intended purpose, but the transaction cost was destroyed. This result is only final in a validated ledger."
+    }),
+    Object.freeze({
+      prefix: "tef",
+      title: "Failure",
+      text: "The transaction cannot be applied to the server's current (in-progress) ledger or any later one."
+    }),
+    Object.freeze({
+      prefix: "tel",
+      title: "Local error",
+      text: "The xrpld server had an error due to local conditions, such as high load. You may get a different response if you resubmit to a different server or at a different time."
+    }),
+    Object.freeze({
+      prefix: "tem",
+      title: "Malformed transaction",
+      text: "The transaction was not valid, due to improper syntax, conflicting options, a bad signature, or something else."
+    }),
+    Object.freeze({
+      prefix: "ter",
+      title: "Retry",
+      text: "The transaction could not be applied, but it could apply successfully in a future ledger."
+    })
+  ]);
+
+  function tagOrNone(tx, field) {
+    if (!tx || !Object.prototype.hasOwnProperty.call(tx, field) || tx[field] == null || tx[field] === "") {
+      return "none";
+    }
+    return String(tx[field]);
+  }
+
+  function paymentTags(typ, tx) {
+    if (typ === "Payment") {
+      return { destTag: tagOrNone(tx, "DestinationTag"), sourceTag: tagOrNone(tx, "SourceTag") };
+    }
+    return { destTag: "—", sourceTag: "—" };
+  }
+
+  function withDefaultTags(row) {
+    if (row.destTag == null) row.destTag = "—";
+    if (row.sourceTag == null) row.sourceTag = "—";
+    return row;
+  }
 
   var out = document.getElementById("out");
   var btn = document.getElementById("btn");
@@ -153,6 +209,7 @@
       status: "error",
       balance: "—", ownerCount: "—", reserve: "—", spendable: "—", lastActivity: "—",
       result: "node_unavailable", type: "—", amount: "—", date: "—",
+      destTag: "—", sourceTag: "—",
       detail: "Node unavailable — try again"
     };
   }
@@ -312,10 +369,12 @@
       var date = "—";
       if (raw.close_time_iso) date = String(raw.close_time_iso);
       else if (tx.date != null) date = rippleDate(tx.date);
+      var tags = paymentTags(typ, tx);
       return {
         kind: "tx", input: hash, status: "ok",
         balance: "—", ownerCount: "—", reserve: "—", spendable: "—", lastActivity: "—",
-        result: resultCode, type: typ, amount: amount, date: date, detail: ""
+        result: resultCode, type: typ, amount: amount, date: date,
+        destTag: tags.destTag, sourceTag: tags.sourceTag, detail: ""
       };
     } catch (err) {
       if (isNodeError(err)) throw err;
@@ -324,6 +383,7 @@
         kind: "tx", input: hash, status: "error",
         balance: "—", ownerCount: "—", reserve: "—", spendable: "—", lastActivity: "—",
         result: code || "error", type: "—", amount: "—", date: "—",
+        destTag: "—", sourceTag: "—",
         detail: code === "txnNotFound" ? "Transaction not found" : "Lookup failed"
       };
     }
@@ -336,20 +396,21 @@
   }
 
   function buildCsv(rows) {
-    var headers = ["input", "kind", "status", "balance", "owner_count", "reserve", "spendable", "last_activity", "tx_result", "tx_type", "amount", "date", "detail"];
+    var headers = ["input", "kind", "status", "balance", "owner_count", "reserve", "spendable", "last_activity", "tx_result", "tx_type", "amount", "date", "dest_tag", "source_tag", "detail"];
     var lines = [headers.join(",")];
     rows.forEach(function (r) {
       lines.push([
         r.input, r.kind, r.status, r.balance, r.ownerCount, r.reserve, r.spendable,
-        r.lastActivity, r.result, r.type, r.amount, r.date, r.detail
+        r.lastActivity, r.result, r.type, r.amount, r.date, r.destTag || "—", r.sourceTag || "—", r.detail
       ].map(csvEscape).join(","));
     });
     return lines.join("\n");
   }
 
-  function kv(card, label, value) {
+  function kv(card, label, value, valueClass) {
     var row = el("div", "batch-kv");
-    row.append(el("span", "k", label), el("span", "v", value));
+    var v = el("span", valueClass ? "v " + valueClass : "v", value);
+    row.append(el("span", "k", label), v);
     card.append(row);
   }
 
@@ -370,6 +431,10 @@
       kv(card, "Type", r.type);
       kv(card, "Amount", r.amount);
       kv(card, "Date", r.date);
+      if (r.type === "Payment") {
+        kv(card, "Destination tag", r.destTag, r.destTag === "none" ? "tag-none" : null);
+        kv(card, "Source tag", r.sourceTag, r.sourceTag === "none" ? "tag-none" : null);
+      }
     }
     if (r.detail) card.append(el("p", "batch-note", r.detail));
     var more = el("details", "batch-card-more");
@@ -385,6 +450,8 @@
       "last: " + r.lastActivity,
       "tx: " + r.result + " / " + r.type + " / " + r.amount,
       "date: " + r.date,
+      "dest tag: " + (r.destTag || "—"),
+      "source tag: " + (r.sourceTag || "—"),
       "note: " + (r.detail || "—")
     ].join("\n");
     more.append(pre);
@@ -396,7 +463,7 @@
     var table = el("table", "batch-table");
     var thead = document.createElement("thead");
     var hr = document.createElement("tr");
-    ["Input", "Kind", "Status", "Balance", "Owners", "Reserve", "Spendable", "Last / Date", "Tx result", "Type", "Amount", "Note"].forEach(function (h) {
+    ["Input", "Kind", "Status", "Balance", "Owners", "Reserve", "Spendable", "Last / Date", "Tx result", "Type", "Amount", "Dest tag", "Source tag", "Note"].forEach(function (h) {
       hr.append(el("th", null, h));
     });
     thead.append(hr);
@@ -407,7 +474,8 @@
       tr.className = "st-" + r.status;
       [
         r.input, r.kind, r.status, r.balance, r.ownerCount, r.reserve, r.spendable,
-        r.kind === "address" ? r.lastActivity : r.date, r.result, r.type, r.amount, r.detail
+        r.kind === "address" ? r.lastActivity : r.date, r.result, r.type, r.amount,
+        r.destTag || "—", r.sourceTag || "—", r.detail
       ].forEach(function (v) {
         tr.append(el("td", null, v));
       });
@@ -419,11 +487,48 @@
     return scroller;
   }
 
+  function resultPrefixesInRows(rows) {
+    var seen = {};
+    rows.forEach(function (r) {
+      var code = String(r.result || "");
+      var prefix = code.slice(0, 3).toLowerCase();
+      if (/^te[scflmr]$/.test(prefix)) seen[prefix] = true;
+    });
+    return seen;
+  }
+
+  function renderLegend(rows) {
+    var box = el("aside", "batch-legend");
+    box.setAttribute("aria-label", "Result code prefixes");
+    box.append(el("h3", null, "Result codes"));
+    box.append(el("p", "lead", "Transaction result codes are grouped by a short prefix. tes and tec are the ones you'll see most often."));
+    var seen = resultPrefixesInRows(rows);
+    var dl = document.createElement("dl");
+    RESULT_PREFIX_LEGEND.forEach(function (item) {
+      var brief = item.prefix !== "tes" && item.prefix !== "tec";
+      // tes and tec always; tef/tel/tem/ter only when that prefix appears in this batch.
+      if (brief && !seen[item.prefix]) return;
+      dl.append(el("dt", null, item.prefix + " — " + item.title));
+      dl.append(el("dd", null, item.text));
+    });
+    box.append(dl);
+    var src = el("p", "src");
+    src.append(document.createTextNode("Source: "));
+    var a = document.createElement("a");
+    a.href = "https://xrpl.org/docs/references/protocol/transactions/transaction-results";
+    a.rel = "noopener noreferrer";
+    a.textContent = "XRPL transaction results";
+    src.append(a);
+    box.append(src);
+    return box;
+  }
+
   function renderResults(rows, netName) {
     var wrap = el("div", "batch-wrap");
     wrap.append(el("p", "batch-summary", rows.length + " line(s) on " + netName + "."));
+    wrap.append(renderLegend(rows));
     var cards = el("div", "batch-cards");
-    rows.forEach(function (r) { cards.append(renderCard(r)); });
+    rows.forEach(function (r) { cards.append(renderCard(withDefaultTags(r))); });
     wrap.append(cards);
     wrap.append(renderTableDesktop(rows));
     show("ok", [wrap]);
@@ -489,6 +594,7 @@
             kind: "invalid", input: "[redacted]", status: "blocked",
             balance: "—", ownerCount: "—", reserve: "—", spendable: "—", lastActivity: "—",
             result: "—", type: "—", amount: "—", date: "—",
+            destTag: "—", sourceTag: "—",
             detail: "Looks like a seed — cleared, not sent"
           };
         } else if (isAddress(line)) {
@@ -527,6 +633,7 @@
             kind: "invalid", input: line.slice(0, 80), status: "invalid",
             balance: "—", ownerCount: "—", reserve: "—", spendable: "—", lastActivity: "—",
             result: "—", type: "—", amount: "—", date: "—",
+            destTag: "—", sourceTag: "—",
             detail: "Not a classic address or 64-hex tx hash"
           };
         }
@@ -647,7 +754,7 @@
       },
       {
         title: "Read the results",
-        body: "Balance is the total XRP. Reserve is XRP the network keeps locked so the account can exist. Spendable is roughly what's left to send. Invalid lines are flagged so good ones still finish.",
+        body: "Balance is the total XRP. Reserve is XRP the network keeps locked so the account can exist. Spendable is roughly what's left to send. If you look up a Payment hash, you'll also see its destination tag and source tag (or “none”). The legend explains tes (success) and tec (did not achieve its purpose, but the transaction cost was destroyed). Invalid lines are flagged so good ones still finish.",
         highlight: "#step2",
         enter: function () {
           // results should already be visible after previous Next ran the check
@@ -722,6 +829,7 @@
     network: "Network",
     rate: "Rate limit",
     results: "Results",
+    codes: "Result codes",
     csv: "CSV use",
     privacy: "Privacy",
     disclaimer: "Disclaimer",

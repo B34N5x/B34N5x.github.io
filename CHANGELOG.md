@@ -2,6 +2,10 @@
 
 Notable releases for b34n5.xyz. Each release has a short JSON summary under `updates/`.
 
+## v0.3.22 · 2026-11-27 · BatchChecker tags and The Lobby tools wall
+- BatchChecker: show destination/source tags on payments; tes/tec result-code legend.
+- The Lobby: tools wall outside Petal & Pixel.
+
 ## v0.3.21 · 2026-11-20 · QU1PU cryptographic keys
 - The QU1PU AI hub now includes a Cryptographic keys card. It explains the two signing algorithms the XRP Ledger supports, secp256k1 and Ed25519, with simple graphic slides you can swipe or step through, and a Learn more section from official docs.
 - You can ask about those key types in the hub tiles, in the escrow assistant, or in the chat bubble on Home, Tools and Security. Answers come from official xrpl.org docs and include a source.
