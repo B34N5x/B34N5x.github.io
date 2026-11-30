@@ -56,14 +56,14 @@
     scroll(animate('#progress', { scaleX: [0, 1] }, { ease: 'linear' }));
   }
   if (!reduce && inView) {
-    document.querySelectorAll('.reveal,.card,.page-title,.page-lead').forEach(function (el) {
+    document.querySelectorAll('.reveal,.card,.page-title,.page-lead,.kicker,.foot').forEach(function (el) {
       el.style.opacity = el.style.opacity || '0';
     });
-    inView('.reveal,.card,.page-title,.page-lead,main .wrap > *', function (el) {
+    inView('.reveal,.card,.page-title,.page-lead,.kicker,.foot,main .wrap > *', function (el) {
       animate(el, { opacity: [0, 1], y: [16, 0] }, { type: 'spring', visualDuration: 0.45, bounce: 0.08 });
     }, { amount: 0.12 });
     setTimeout(function () {
-      document.querySelectorAll('.reveal,.card,.page-title,.page-lead').forEach(function (el) {
+      document.querySelectorAll('.reveal,.card,.page-title,.page-lead,.kicker,.foot').forEach(function (el) {
         if (parseFloat(getComputedStyle(el).opacity) < 0.4) {
           el.style.opacity = '1'; el.style.transform = 'none';
         }
