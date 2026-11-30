@@ -1,0 +1,16 @@
+MC² by B34N5 — gesture control test (unlisted preview)
+Target device: DUM-E=MC²
+© B34N5 2026
+
+MC² is a working name for this gesture controller and may change.
+DUM-E=MC² is the device (the Pi assistant). This preview does not
+install anything on that device.
+
+This preview uses MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3)
+© Google LLC, licensed under the Apache License, Version 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+https://www.npmjs.com/package/@mediapipe/tasks-vision
+
+Pose and hand models are loaded at runtime from Google's MediaPipe model
+host (storage.googleapis.com/mediapipe-models). Camera frames and pose
+data stay on the phone and are not uploaded by this page.

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="googlebot" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07090b">
+  <meta name="description" content="Unlisted preview — MC² by B34N5 phone-camera gesture control test for the DUM-E=MC² device. Preview only.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <title>MC² by B34N5 · gesture test</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="rotate-hint" id="rotate-hint" hidden>
+    <p>Turn the phone to portrait and prop it 2–3 metres away so your whole body fits in the frame.</p>
+  </div>
+
+  <header class="top">
+    <div class="brand">MC² <span>by B34N5</span></div>
+    <span class="badge warn">PREVIEW</span>
+    <span class="badge" id="sys-badge" data-on="0">GESTURES OFF</span>
+    <span class="lock-dot" id="lock-dot" hidden title="Video safety lock">LOCK</span>
+  </header>
+
+  <main id="main">
+    <h1 id="page-h">MC² by B34N5</h1>
+    <p class="lede dim">Working name (may change). Phone-camera gesture control test for the DUM-E=MC² device. Preview only — nothing is installed on the Pi.</p>
+    <section class="stage-wrap" aria-label="Camera stage">
+      <div class="stage" id="stage">
+        <video id="cam" playsinline autoplay muted></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div class="calib" id="calib" hidden>
+          <div class="silhouette" id="silhouette">
+            <span data-part="head"></span>
+            <span data-part="leftHand"></span>
+            <span data-part="rightHand"></span>
+            <span data-part="leftFoot"></span>
+            <span data-part="rightFoot"></span>
+          </div>
+          <p class="calib-msg" id="calib-msg">Stand so your head, both hands and both feet are in frame, then hold still.</p>
+          <div class="calib-bar"><i id="calib-bar"></i></div>
+        </div>
+        <div class="cursor" id="cursor" hidden></div>
+        <div class="live-tags" id="live-tags"></div>
+      </div>
+      <p class="hint" id="cam-hint">Camera stays on this phone. Video is never sent or saved.</p>
+      <div class="row cam-row">
+        <button type="button" class="btn" id="btn-camera">Start camera</button>
+        <button type="button" class="btn ghost" id="btn-flip">Front / rear</button>
+        <button type="button" class="btn ghost" id="btn-calib">Show calibration</button>
+      </div>
+      <p class="status" id="cam-status">Camera is off.</p>
+    </section>
+
+    <section class="card" id="targets-panel" aria-labelledby="targets-h">
+      <h2 id="targets-h">Targets</h2>
+      <p class="dim">Gestures go to every box you tick, in this session only. Real devices stay greyed out until Arnhel approves them.</p>
+      <label class="field">
+        <span>Add or select a target</span>
+        <select id="target-select"></select>
+      </label>
+      <div class="row">
+        <button type="button" class="btn ghost" id="btn-add-target">Add to session</button>
+        <button type="button" class="btn danger ghost" id="btn-panic">All targets off</button>
+      </div>
+      <ul class="target-list" id="target-list"></ul>
+    </section>
+
+    <section class="card dummy-card" id="dummy-panel" aria-labelledby="dummy-h">
+      <h2 id="dummy-h">DUM-E=MC² test screen</h2>
+      <p class="dim">On-page stand-in for the DUM-E=MC² device. Cursor, clicks, zoom and scroll show here — nothing is installed on the Pi.</p>
+      <div class="dummy-screen" id="dummy-screen">
+        <div class="dummy-world" id="dummy-world">
+          <p class="dummy-title">DUM-E=MC² desktop</p>
+          <p class="dummy-body" id="dummy-body">Point to move the cursor. Open one palm to left-click the target. Hold a point to hover, then move to drag the tile. Punch toward the camera to right-click. Spread arms sideways to zoom, up-and-down to scroll.</p>
+          <button type="button" class="hit" id="dummy-hit">Click target</button>
+          <div class="drag-tile" id="drag-tile" style="left:18%;top:58%">Drag me</div>
+        </div>
+        <div class="dummy-cursor" id="dummy-cursor"></div>
+      </div>
+      <p class="tiny mono" id="dummy-readout">zoom 1.00 × · scroll 0</p>
+    </section>
+
+    <section class="card" id="home-panel" aria-labelledby="home-h">
+      <h2 id="home-h">Smart Home (simulated)</h2>
+      <p class="dim">Fake lights and a fan only. No real devices, no Tuya, no keys. Point at a tile to select it. Open palm toggles it. Punch selects the next tile. Vertical arm-spread adjusts the level.</p>
+      <div class="tiles" id="home-tiles"></div>
+    </section>
+
+    <section class="card" id="video-panel" aria-labelledby="video-h">
+      <h2 id="video-h">Interactive video lock</h2>
+      <p class="dim">Original Pulse Drill clip — a beat track and a canvas coach. While it plays, fist-open on/off is locked. Pause it with a point + open palm on the pause button (or tap it).</p>
+      <div class="video-stage" id="video-stage">
+        <canvas id="demo-video" width="720" height="420" aria-label="Pulse Drill interactive demo"></canvas>
+        <button type="button" class="hit pause-hit" id="btn-video-pause" hidden>Pause</button>
+        <div class="lock-banner" id="lock-banner" hidden>Video lock on — fist toggles ignored</div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="btn-video-play">Play Pulse Drill</button>
+        <button type="button" class="btn ghost" id="btn-video-stop">Stop</button>
+      </div>
+      <p class="tiny mono" id="video-status">Video idle.</p>
+    </section>
+
+    <section class="card" id="distance-panel" aria-labelledby="dist-h">
+      <h2 id="dist-h">Fist-detection distance</h2>
+      <p class="dim">The open question: can the camera tell a fist from an open hand at full-body range? Pick how far you are standing, then start a 10-second sample. Follow the FIST / OPEN prompts.</p>
+      <div class="pills" id="dist-pills" role="group" aria-label="Standing distance">
+        <button type="button" data-m="1">1 m</button>
+        <button type="button" data-m="1.5">1.5 m</button>
+        <button type="button" data-m="2" class="on">2 m</button>
+        <button type="button" data-m="2.5">2.5 m</button>
+        <button type="button" data-m="3">3 m</button>
+      </div>
+      <label class="field">
+        <span>Or type a distance (metres)</span>
+        <input type="number" id="dist-custom" min="0.5" max="6" step="0.1" placeholder="e.g. 2.2" inputmode="decimal">
+      </label>
+      <div class="row">
+        <button type="button" class="btn" id="btn-dist-start">Start 10s sample</button>
+      </div>
+      <p class="dist-prompt" id="dist-prompt" hidden></p>
+      <p class="tiny mono" id="dist-live">No sample yet.</p>
+      <div class="table-wrap">
+        <table class="grid" id="dist-table">
+          <thead><tr><th>m</th><th>frames</th><th>fist %</th><th>open %</th><th>hand conf</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="check-panel" aria-labelledby="check-h">
+      <h2 id="check-h">Checklist</h2>
+      <p class="dim">Each item flips to pass when the gesture is seen with enough confidence. You can also mark it yourself.</p>
+      <ul class="checks" id="checks"></ul>
+    </section>
+
+    <section class="card" id="sets-panel" aria-labelledby="sets-h">
+      <h2 id="sets-h">Mapping sets</h2>
+      <p class="dim">A set stores which targets are selected, plus each target’s action map (for example, left-click on Smart Home = toggle the selected light).</p>
+      <label class="field">
+        <span>Set name</span>
+        <input type="text" id="set-name" maxlength="80" placeholder="Living room test">
+      </label>
+      <div class="row">
+        <button type="button" class="btn" id="btn-set-save">Save set</button>
+        <button type="button" class="btn ghost" id="btn-set-export">Export sets</button>
+      </div>
+      <ul class="set-list" id="set-list"></ul>
+    </section>
+
+    <section class="card" id="results-panel" aria-labelledby="results-h">
+      <h2 id="results-h">Results</h2>
+      <p class="dim">Nothing leaves this phone unless you copy, download, or type a report URL yourself. There is no automatic link to the Orange Pi.</p>
+      <pre class="results" id="results-view">No results yet.</pre>
+      <div class="row">
+        <button type="button" class="btn" id="btn-copy">Copy results</button>
+        <button type="button" class="btn ghost" id="btn-download">Download JSON</button>
+        <button type="button" class="btn ghost" id="btn-save-local">Save on this phone</button>
+      </div>
+      <label class="field">
+        <span>Optional report URL (POST). Leave blank to skip. The URL must allow this page’s origin.</span>
+        <input type="url" id="report-url" placeholder="https://example.invalid/results" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="button" class="btn ghost" id="btn-post">POST results</button>
+      <p class="tiny" id="export-status"></p>
+      <div class="log" id="action-log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Unlisted preview · not linked from b34n5.xyz · camera and pose data stay on this phone.</p>
+    <p>Tracking uses MediaPipe Tasks Vision © Google LLC, licensed under Apache-2.0.</p>
+    <p>© B34N5 2026</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
