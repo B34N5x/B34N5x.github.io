@@ -65,6 +65,13 @@ export function mean(points) {
   return { x: acc.x / n, y: acc.y / n, z: acc.z / n };
 }
 
+export function palmCentroid(lm) {
+  if (!lm) return null;
+  const pts = [0, 5, 9, 13, 17].map((i) => lm[i]).filter(Boolean);
+  if (pts.length >= 3) return mean(pts);
+  return lm[0] || null;
+}
+
 export function visibility(p) {
   if (!p) return 0;
   return p.visibility ?? p.presence ?? 1;
@@ -148,6 +155,9 @@ export function classifyHand(landmarks, score = 1) {
     confidence: clamp(confidence, 0, 1),
     indexTip: landmarks[8] || null,
     wrist: landmarks[0] || null,
+    centroid: palmCentroid(landmarks),
+    landmarks,
+    tipVisibility: landmarks[8]?.visibility ?? 1,
     curl,
     facing,
     palmSize,
@@ -700,6 +710,8 @@ export function classifyHandFromPose(parts, shoulderWidth = 0.2) {
     confidence,
     indexTip: parts.index || parts.wrist,
     wrist: parts.wrist,
+    centroid: mean([parts.wrist, parts.index, parts.pinky, parts.thumb].filter(Boolean)),
+    tipVisibility: parts.index?.visibility ?? 0.3,
     palmSize: scale * 0.25,
     score: confidence,
     source: "pose",
