@@ -40,6 +40,10 @@ import {
   parseKeyCombo,
   collisionCheck,
   normalizeProfile,
+  normalizeProfileStore,
+  createNamedProfile,
+  createProfileStore,
+  ensureOwnerDisplayName,
   BINDABLE_ACTIONS,
   KEY_COMBO_PRESETS,
 } from "./profiles.js";
@@ -63,6 +67,7 @@ import {
   detectChannels,
   pickObserved,
   FEEL,
+  relativeFingertip,
 } from "./control.js";
 
 import {
@@ -77,6 +82,51 @@ import {
   vadd,
   vscale,
 } from "./body3d.js";
+
+import {
+  PersonTracker,
+  SharedDriver,
+  captureProportions,
+  matchProfile,
+  assignHandsToPoses,
+  imageCentroid,
+  wristPoints,
+  wristsVisible,
+  personMayRoute,
+  clampedPoseCount,
+  tickedProfileCount,
+  inferenceIntervalMs,
+  POWER,
+  RECOGNITION,
+} from "./people.js";
+
+import {
+  InputGuard,
+  attachInputGuard,
+  designedHitAllowed,
+  POINTER_SUPPRESS_MS,
+  INPUT_POLICY,
+} from "./inputguard.js";
+
+import {
+  CAMERA_ALERT_TEXT,
+  CAMERA_LADDER,
+  CAMERA_RES_DEFAULT,
+  cameraConstraintSets,
+  cameraLadderEntry,
+  withFacing,
+  evaluateCameraHealth,
+  sessionConstraintsLocked,
+  loadCameraRes,
+  saveCameraRes,
+} from "./camera.js";
+
+import {
+  handRoiFromPose,
+  unionRois,
+  remapHandLandmarks,
+  drawVideoRoi,
+} from "./handroi.js";
 
 import {
   defaultTargetCatalog,
@@ -161,6 +211,35 @@ const state = {
   lastKeyComboAt: 0,
   lastCustomFireAt: 0,
   lastLiveLabel: "none (inactive)",
+  profiles: [/* filled after create */],
+  selectedProfileId: "beans",
+  tracker: new PersonTracker(),
+  driver: new SharedDriver(),
+  sessions: new Map(),
+  inputGuard: new InputGuard(),
+  batterySaver: false,
+  wakeLockWanted: true,
+  wakeLock: null,
+  show3dOff: false,
+  cameraDenied: false,
+  cameraEnded: false,
+  cameraUnplugged: false,
+  cameraMuted: false,
+  cameraResId: CAMERA_RES_DEFAULT,
+  sessionConstraints: null,
+  actualRes: null,
+  cursorMode: "relative",
+  lastSessionSavedAt: 0,
+  mappingDownloadDone: false,
+  poseCount: 1,
+  vision: null,
+  lastInferMs: 0,
+  lastInferAt: 0,
+  lastDrawAt: 0,
+  fps: 0,
+  fpsCount: 0,
+  fpsAt: 0,
+  tracks: [],
   replayRaf: 0,
   deviceOnline: false,
   control: new ControlSession(),
@@ -362,15 +441,100 @@ function formatLog(entry) {
     return `${t.name}: ok`;
   });
   const bad = (entry.targets || []).some((t) => !t.ok);
-  return { text: `${entry.action} → ${bits.join(" · ") || "no targets"}`, bad };
+  const who = entry.profile || entry.params?.profile || "";
+  return { text: `${who ? who + ": " : ""}${entry.action} → ${bits.join(" · ") || "no targets"}`, bad };
 }
 
 function setSysBadge() {
-  const on = mappingsEnabled();
+  const anyone = anyActivated();
+  const on = anyone || state.testMode;
   $("sys-badge").dataset.on = on ? "1" : "0";
-  $("sys-badge").textContent = state.testMode ? "TEST MODE" : (state.toggle.enabled ? "GESTURES ON" : "GESTURES OFF");
+  $("sys-badge").textContent = state.testMode ? "TEST MODE" : (anyone ? "GESTURES ON" : "GESTURES OFF");
   $("lock-dot").hidden = !currentLock().locked;
   $("lock-banner").hidden = !currentLock().locked;
+  renderControlChrome();
+}
+
+function anyActivated() {
+  for (const sess of state.sessions.values()) {
+    if (sess.toggle?.enabled) return true;
+  }
+  return !!state.toggle?.enabled && state.sessions.size === 0;
+}
+
+function selectedProfile() {
+  return (state.profiles || []).find((p) => p.id === state.selectedProfileId) || state.profile;
+}
+
+function sessionFor(trackId) {
+  if (!state.sessions.has(trackId)) {
+    const s = {
+      toggle: new ToggleMachine(),
+      control: new ControlSession(),
+      punchHist: [],
+      left: null,
+      right: null,
+      leftPoseAt: 0,
+      rightPoseAt: 0,
+      pointSince: null,
+      lastPoint: null,
+      dragging: false,
+      hoverOn: false,
+      lastClickAt: 0,
+      lastPunchAt: 0,
+      lastScrollAt: 0,
+      lastZoomAt: 0,
+      lastZoomSpan: null,
+      lastKeyComboAt: 0,
+      lastCustomFireAt: 0,
+    };
+    s.control.setCursorMode(state.cursorMode || "relative");
+    state.sessions.set(trackId, s);
+  }
+  return state.sessions.get(trackId);
+}
+
+function pruneSessions(liveIds) {
+  for (const id of [...state.sessions.keys()]) {
+    if (!liveIds.has(id)) state.sessions.delete(id);
+  }
+}
+
+function renderControlChrome() {
+  const badge = $("control-badge");
+  const line = $("shared-line");
+  const ticked = tickedProfileCount(state.profiles);
+  const drv = currentDriverProfile();
+  if (badge) {
+    if (drv) {
+      badge.hidden = false;
+      badge.textContent = "Controlling: " + drv.name;
+      badge.style.color = drv.color || "";
+      badge.style.borderColor = (drv.color || "#3df58f") + "99";
+    } else {
+      badge.hidden = true;
+    }
+  }
+  if (line) {
+    line.hidden = ticked <= 1;
+    if (ticked > 1) line.textContent = "Shared control: " + ticked + " people";
+  }
+}
+
+function currentDriverProfile() {
+  const id = state.driver?.driverProfileId;
+  return (state.profiles || []).find((p) => p.id === id) || null;
+}
+
+let toastTimer = 0;
+function showControlToast(name, color) {
+  const el = $("control-toast");
+  if (!el) return;
+  el.hidden = false;
+  el.textContent = "Control passed to " + name;
+  el.style.color = color || "";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 1600);
 }
 
 function currentLock() {
@@ -391,24 +555,54 @@ function videoSnapshot(t = performance.now()) {
 
 /* ---------- camera + models ---------- */
 
-async function loadModels() {
-  $("cam-status").textContent = "Loading MC² tracker (MediaPipe, Apache-2.0)…";
-  const vision = await FilesetResolver.forVisionTasks(WASM);
-  const handOpts = { numHands: 2, minHandDetectionConfidence: 0.25, minHandPresenceConfidence: 0.25, minTrackingConfidence: 0.25 };
-  const opts = (model, extra, delegate = "GPU") => ({
+function landmarkerOpts(model, extra, delegate = "GPU") {
+  return {
     baseOptions: { modelAssetPath: model, delegate },
     runningMode: "VIDEO",
     ...extra,
-  });
+  };
+}
+
+async function loadModels() {
+  $("cam-status").textContent = "Loading MC² tracker (MediaPipe, Apache-2.0)…";
+  const vision = await FilesetResolver.forVisionTasks(WASM);
+  state.vision = vision;
+  const n = clampedPoseCount(state.profiles);
   try {
-    state.pose = await PoseLandmarker.createFromOptions(vision, opts(POSE_MODEL, { numPoses: 1 }));
-    state.hands = await HandLandmarker.createFromOptions(vision, opts(HAND_MODEL, handOpts));
+    await createLandmarkers(n, "GPU");
   } catch (err) {
     console.warn("GPU delegate failed, trying CPU", err);
-    state.pose = await PoseLandmarker.createFromOptions(vision, opts(POSE_MODEL, { numPoses: 1 }, "CPU"));
-    state.hands = await HandLandmarker.createFromOptions(vision, opts(HAND_MODEL, handOpts, "CPU"));
+    await createLandmarkers(n, "CPU");
   }
   $("cam-status").textContent = "Tracker ready. Start the camera when you are in frame.";
+}
+
+async function createLandmarkers(numPoses, delegate = "GPU") {
+  const n = Math.max(1, Math.min(4, numPoses || 1));
+  const vision = state.vision;
+  if (!vision) return;
+  const handOpts = { numHands: Math.min(4, n * 2), minHandDetectionConfidence: 0.25, minHandPresenceConfidence: 0.25, minTrackingConfidence: 0.25 };
+  const pose = await PoseLandmarker.createFromOptions(vision, landmarkerOpts(POSE_MODEL, { numPoses: n }, delegate));
+  const hands = await HandLandmarker.createFromOptions(vision, landmarkerOpts(HAND_MODEL, handOpts, delegate));
+  try { state.pose?.close?.(); } catch {}
+  try { state.hands?.close?.(); } catch {}
+  state.pose = pose;
+  state.hands = hands;
+  state.poseCount = n;
+  state.poseDelegate = delegate;
+}
+
+async function syncPoseCount() {
+  const n = clampedPoseCount(state.profiles);
+  if (!state.vision || n === state.poseCount) return;
+  const del = state.poseDelegate || "GPU";
+  try {
+    await createLandmarkers(n, del);
+  } catch (err) {
+    if (del !== "CPU") {
+      try { await createLandmarkers(n, "CPU"); } catch (e) { console.warn("pose recount failed", e); }
+    } else console.warn("pose recount failed", err);
+  }
 }
 
 async function startCamera() {
@@ -416,30 +610,213 @@ async function startCamera() {
     for (const tr of state.stream.getTracks()) tr.stop();
     state.stream = null;
   }
-  const constraints = {
-    audio: false,
-    video: {
-      facingMode: { ideal: state.facing },
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
-    },
-  };
-  try {
-    state.stream = await navigator.mediaDevices.getUserMedia(constraints);
-  } catch (err) {
-    $("cam-status").textContent = "Camera permission was denied or failed: " + (err.message || err);
+  state.cameraDenied = false;
+  state.cameraEnded = false;
+  state.cameraUnplugged = false;
+  state.cameraMuted = false;
+  const preferred = state.cameraResId || loadCameraRes() || CAMERA_RES_DEFAULT;
+  const ladder = cameraConstraintSets(preferred);
+  let lastErr = null;
+  let used = null;
+  for (const set of ladder) {
+    const constraints = withFacing(set, state.facing);
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: constraints.video });
+      used = { ...set, video: constraints.video };
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (!state.stream) {
+    state.cameraDenied = true;
+    $("cam-status").textContent = "Camera permission was denied or failed: " + (lastErr?.message || lastErr || "unknown");
+    renderCameraAlert(currentCameraHealth());
     return;
   }
+  // Locked for this session. Never applyConstraints / zoom / resolution changes after this.
+  state.sessionConstraints = sessionConstraintsLocked(used);
+  watchStream(state.stream);
   const video = $("cam");
   video.srcObject = state.stream;
   video.setAttribute("playsinline", "true");
   await video.play().catch(() => {});
+  const track = state.stream.getVideoTracks?.()[0];
+  const settings = track?.getSettings?.() || {};
+  state.actualRes = {
+    width: video.videoWidth || settings.width || 0,
+    height: video.videoHeight || settings.height || 0,
+    requested: preferred,
+    used: used?.id || preferred,
+  };
   $("btn-camera").textContent = "Restart camera";
-  $("cam-status").textContent = `Camera on (${state.facing === "user" ? "front" : "rear"}). Prop this device up, 2–3 m away, portrait or landscape.`;
+  $("cam-status").textContent = `Camera on (${state.facing === "user" ? "front" : "rear"}). Requested ${preferred}, actual ${state.actualRes.width}×${state.actualRes.height}. Prop this device up, 2–3 m away, portrait or landscape. Stop and Start to change resolution.`;
+  renderCameraAlert(currentCameraHealth());
+  await requestWakeLock();
   if (!state.running) {
     state.running = true;
     requestAnimationFrame(loop);
   }
+}
+
+function currentCameraHealth() {
+  const video = $("cam");
+  return evaluateCameraHealth({
+    denied: !!state.cameraDenied,
+    stream: state.stream,
+    visible: typeof document === "undefined" ? true : document.visibilityState !== "hidden",
+    videoWidth: video?.videoWidth || 0,
+    endedEvent: !!state.cameraEnded,
+    unplugged: !!state.cameraUnplugged,
+    mutedEvent: !!state.cameraMuted,
+  });
+}
+
+function renderCameraAlert(health) {
+  const el = $("camera-alert");
+  if (!el) return;
+  const show = !!health?.alert;
+  el.hidden = !show;
+  const text = $("camera-alert-text");
+  if (text) text.textContent = health?.message || CAMERA_ALERT_TEXT;
+  if (show) {
+    if ($("cursor")) $("cursor").hidden = true;
+    state.driver?.reset?.();
+    for (const sess of state.sessions.values()) sess.control?.setEnabled?.({ systemOn: false });
+  }
+}
+
+function onCameraLost(kind) {
+  if (kind === "ended") state.cameraEnded = true;
+  if (kind === "muted") state.cameraMuted = true;
+  if (kind === "unplugged") state.cameraUnplugged = true;
+  renderCameraAlert(currentCameraHealth());
+  setSysBadge();
+}
+
+function watchStream(stream) {
+  if (!stream?.getVideoTracks) return;
+  for (const tr of stream.getVideoTracks()) {
+    tr.addEventListener("ended", () => onCameraLost("ended"));
+    tr.addEventListener("mute", () => onCameraLost("muted"));
+    tr.addEventListener("unmute", () => {
+      state.cameraMuted = false;
+      renderCameraAlert(currentCameraHealth());
+    });
+  }
+}
+
+async function requestWakeLock() {
+  try {
+    if (!state.wakeLockWanted) return;
+    if (!navigator.wakeLock?.request) return;
+    state.wakeLock = await navigator.wakeLock.request("screen");
+    state.wakeLock.addEventListener?.("release", () => { state.wakeLock = null; });
+  } catch {
+    state.wakeLock = null;
+  }
+}
+
+async function releaseWakeLock() {
+  try { await state.wakeLock?.release?.(); } catch {}
+  state.wakeLock = null;
+}
+
+/**
+ * HandLandmarker on an OFFSCREEN crop only. The displayed <video> is never
+ * cropped, zoomed, or rewritten. Pose always uses the full wide video element.
+ */
+function detectHandsOffscreen(video, ts, imageLms) {
+  if (!state.hands || !video) return null;
+  const list = Array.isArray(imageLms) ? imageLms : (imageLms ? [imageLms] : []);
+  if (!state.handRoiCanvas) state.handRoiCanvas = document.createElement("canvas");
+  const w = video.videoWidth, h = video.videoHeight;
+  const rois = [];
+  for (const lm of list) {
+    for (const side of ["left", "right"]) {
+      const r = handRoiFromPose(lm, side, w, h);
+      if (r) rois.push(r);
+    }
+  }
+  const roi = unionRois(rois, w, h);
+  if (!roi) return null;
+  drawVideoRoi(video, roi, state.handRoiCanvas);
+  const raw = state.hands.detectForVideo(state.handRoiCanvas, ts);
+  if (!raw) return null;
+  if (raw.landmarks) raw.landmarks = raw.landmarks.map((lm) => remapHandLandmarks(lm, roi, w, h));
+  return raw;
+}
+
+function tickFps(ts) {
+  state.fpsCount = (state.fpsCount || 0) + 1;
+  if (!state.fpsAt) state.fpsAt = ts;
+  if (ts - state.fpsAt >= 1000) {
+    state.fps = state.fpsCount / ((ts - state.fpsAt) / 1000);
+    state.fpsCount = 0;
+    state.fpsAt = ts;
+  }
+}
+
+function hideLive3d() {
+  const wrap = $("live-3d-wrap");
+  if (wrap) wrap.hidden = true;
+}
+
+function showLive3d() {
+  const wrap = $("live-3d-wrap");
+  if (wrap) wrap.hidden = false;
+}
+
+function collectSnapTargets() {
+  const stage = $("stage");
+  if (!stage) return [];
+  const sr = stage.getBoundingClientRect();
+  const ids = ["dummy-hit", "drag-tile", "stage-pause", "btn-video-pause"];
+  const out = [];
+  for (const id of ids) {
+    const el = $(id);
+    if (!el || el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    out.push({
+      id,
+      x: (r.left + r.width / 2 - sr.left) / (sr.width || 1),
+      y: (r.top + r.height / 2 - sr.top) / (sr.height || 1),
+    });
+  }
+  for (const el of document.querySelectorAll("#home-tiles .tile, #dummy-screen .hit")) {
+    if (!el || el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0) continue;
+    if (out.some((t) => t.id === el.id)) continue;
+    out.push({
+      id: el.id || el.textContent || "tile",
+      x: (r.left + r.width / 2 - sr.left) / (sr.width || 1),
+      y: (r.top + r.height / 2 - sr.top) / (sr.height || 1),
+    });
+  }
+  return out;
+}
+
+function maybeAutosaveSession(ts) {
+  if (!ts || ts - (state.lastSessionSavedAt || 0) < 5000) return;
+  state.lastSessionSavedAt = ts;
+  try { saveJson(STORAGE_KEYS.results, collectResults()); } catch {}
+}
+
+function downloadLastSession() {
+  const last = loadJson(STORAGE_KEYS.results, null) || collectResults();
+  const blob = new Blob([JSON.stringify(last, null, 2)], { type: "application/json" });
+  downloadBlob(blob, "mc2-last-session.json");
+}
+
+function autoDownloadMappingResults() {
+  if (state.mappingDownloadDone) return;
+  state.mappingDownloadDone = true;
+  const json = collectResults();
+  const blob = new Blob([JSON.stringify(json, null, 2)], { type: "application/json" });
+  downloadBlob(blob, "mc2-mapping-results.json");
+  try { saveJson(STORAGE_KEYS.results, json); } catch {}
 }
 
 function resizeOverlay() {
@@ -456,96 +833,267 @@ function resizeOverlay() {
 async function loop(ts) {
   if (!state.running) return;
   requestAnimationFrame(loop);
+
+  const visible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
+  const health = currentCameraHealth();
+  renderCameraAlert(health);
+  if (health.alert || !health.routesAllowed) {
+    $("cursor").hidden = true;
+    setSysBadge();
+    if (!visible) return;
+    if (!health.live) return;
+  }
+
+  if (!visible) return;
+
   const video = $("cam");
-  if (!video.videoWidth) return;
+  if (!video?.videoWidth) return;
   resizeOverlay();
-  if (ts - state.lastTs < 16) return;
-  const dt = state.lastTs ? ts - state.lastTs : 33;
+
+  const anyOn = anyActivated();
+  const moving = !!state.driver?.driverId && (ts - (state.driver.lastActiveAt || 0) < 1000);
+  const interval = inferenceIntervalMs({
+    anyOn,
+    moving,
+    saver: state.batterySaver,
+    lastInferMs: state.lastInferMs,
+    hidden: !visible,
+  });
+  if (ts - (state.lastInferAt || 0) < interval) return;
+  const dt = state.lastInferAt ? ts - state.lastInferAt : interval;
+  state.lastInferAt = ts;
   state.lastTs = ts;
 
+  const t0 = performance.now();
+  // Pose ALWAYS runs on the displayed full-frame <video>, never on a crop.
   let poseRes = null;
-  let handRes = null;
   try {
     poseRes = state.pose?.detectForVideo(video, ts);
-    handRes = state.hands?.detectForVideo(video, ts);
   } catch (err) {
     $("cam-status").textContent = "Tracker hitch: " + (err.message || err);
     return;
   }
 
-  const poseLm = poseRes?.landmarks?.[0] || null;
-  const poseWorld = poseRes?.worldLandmarks?.[0] || null;
-  state.poseLm = poseLm;
-  state.poseWorld = poseWorld;
-  const body = assessBody(poseLm, state.body, dt);
-  state.body = body;
-  const analysis3d = analysePose3D(poseWorld, poseLm, state.profile.postureCalib);
-  state.analysis3d = analysis3d;
+  const poseN = poseRes?.landmarks?.length || 0;
+  const detections = [];
+  let anyWrists = false;
+  for (let i = 0; i < poseN; i++) {
+    const imageLm = poseRes.landmarks[i];
+    const worldLm = poseRes.worldLandmarks?.[i] || null;
+    if (wristsVisible(imageLm)) anyWrists = true;
+    const body = assessBody(imageLm, null, dt);
+    const analysis3d = analysePose3D(worldLm, imageLm, null);
+    detections.push({
+      index: i,
+      imageLm,
+      worldLm,
+      body,
+      analysis3d,
+      proportions: captureProportions(worldLm, imageLm, analysis3d.frame),
+      centroid: imageCentroid(imageLm),
+      ...wristPoints(imageLm),
+    });
+  }
 
-  const mpHands = classifyFrameHands(handRes);
-  const hands = mergeHandSources(mpHands, poseLm, body.shoulderWidth);
-  state.left = hands.left;
-  state.right = hands.right;
+  // Hands: offscreen ROI only, and only when controls are ON and a wrist is visible.
+  let handRes = null;
+  const wantHands = (anyOn || state.testMode) && anyWrists && !state.batterySaver && health.routesAllowed;
+  if (wantHands) {
+    try {
+      handRes = detectHandsOffscreen(video, ts, detections.map((d) => d.imageLm).filter(Boolean));
+    } catch {
+      handRes = null;
+    }
+  }
+  state.lastInferMs = performance.now() - t0;
+  tickFps(ts);
 
-  const calib = state.calib.update(ts, body);
-  drawOverlay(body, hands, calib);
-  updateFingerTrail(analysis3d, ts);
-  drawLiveStick(analysis3d, hands);
-  renderCalib(calib);
-  if (calib.green && calib.ready) mark("calib", "pass", 1, "overlay hid after a steady pose");
+  const allMp = classifyFrameHands(handRes);
+  const buckets = assignHandsToPoses(allMp.list || [], detections);
+  for (let i = 0; i < detections.length; i++) {
+    detections[i].hands = mergeHandSources(buckets[i] || { left: null, right: null, list: [] }, detections[i].imageLm, detections[i].body?.shoulderWidth);
+  }
 
-  const vs = videoSnapshot(ts);
-  const lock = state.lock.update(ts, vs);
-  const bothFists = hands.left?.pose === "fist" && hands.right?.pose === "fist";
-  const bothOpen = hands.left?.pose === "open" && hands.right?.pose === "open";
-  const synced = bothPoseSynced(hands, ts);
+  const tracks = state.tracker.update(ts, detections);
+  state.tracks = tracks;
+  pruneSessions(new Set(tracks.map((tr) => tr.id)));
+
+  const lock = state.lock.update(ts, videoSnapshot(ts));
   const near = nearBeat(ts, state.video.beats);
+  const pointerSuppressed = state.inputGuard.shouldSuppressGesture(ts);
+  const candidates = [];
 
-  const beforeEnabled = state.toggle.enabled;
-  const tog = state.toggle.update(ts, {
-    bothFists,
-    bothOpen,
-    handsSynced: synced,
-    handsInBand: analysis3d?.toggleBand || body.handsInBand,
-    bodyStill: body.bodyStill,
-    exerciseMotion: body.exerciseMotion,
-    nearBeat: near,
-    lock,
-  });
-  handleToggleEvents(tog.events, ts, lock, near);
-  if (!beforeEnabled && state.toggle.enabled) {
-    mark("on", "pass", 0.9, "double fist-open");
-    router.systemOn = true;
-    state.control.setEnabled({ systemOn: true });
-    await router.route("system-on", { t: ts });
+  for (const tr of tracks) {
+    const match = matchProfile(tr.proportions, state.profiles);
+    tr.match = match;
+    tr.profile = match.status === "matched" ? match.profile : null;
+    if (tr.profile?.postureCalib) {
+      tr.analysis3d = analysePose3D(tr.worldLm, tr.imageLm, tr.profile.postureCalib);
+    }
+    const sess = sessionFor(tr.id);
+    const hands = tr.hands || { left: null, right: null, list: [] };
+    sess.left = hands.left;
+    sess.right = hands.right;
+    if (hands.left && hands.left.pose !== (sess._lastLeft || null)) sess.leftPoseAt = ts;
+    if (hands.right && hands.right.pose !== (sess._lastRight || null)) sess.rightPoseAt = ts;
+    sess._lastLeft = hands.left?.pose || null;
+    sess._lastRight = hands.right?.pose || null;
+
+    const recognised = match.status === "matched" && tr.profile;
+    if (recognised && health.routesAllowed) {
+      const bothFists = hands.left?.pose === "fist" && hands.right?.pose === "fist";
+      const bothOpen = hands.left?.pose === "open" && hands.right?.pose === "open";
+      const synced = bothFists || bothOpen
+        ? Math.abs((sess.leftPoseAt || ts) - (sess.rightPoseAt || ts)) <= CONFIG.bothHandsSyncMs
+        : false;
+      const before = sess.toggle.enabled;
+      sess.toggle.update(ts, {
+        bothFists,
+        bothOpen,
+        handsSynced: synced,
+        handsInBand: tr.analysis3d?.toggleBand || tr.body?.handsInBand,
+        bodyStill: tr.body?.bodyStill,
+        exerciseMotion: tr.body?.exerciseMotion,
+        nearBeat: near,
+        lock,
+      });
+      if (!before && sess.toggle.enabled) {
+        mark("on", "pass", 0.9, "double fist-open");
+        handleToggleEvents([{ type: "gestures-on", profile: tr.profile.name }], ts, lock, near);
+      }
+      if (before && !sess.toggle.enabled) {
+        mark("off", "pass", 0.9, "single fist-open");
+        sess.control.setEnabled({ systemOn: false });
+        if (state.driver.driverId === tr.id) state.driver.release("off");
+      }
+    }
+
+    const may = health.routesAllowed && !pointerSuppressed && personMayRoute({
+      match,
+      profile: tr.profile,
+      enabled: sess.toggle.enabled,
+      testMode: state.testMode && tr.profile?.hasControl !== false,
+      pointerSuppressed,
+    });
+    tr.eligible = may;
+    let observed = null;
+    if (may) {
+      const spread = tr.analysis3d?.spread?.mode ? tr.analysis3d.spread : detectArmSpread(tr.body);
+      const detected = detectChannels({
+        pointing: onePointing(hands),
+        onePalm: oneOpenPalm(hands),
+        punch: false,
+        spread,
+      });
+      observed = pickObserved(detected, sess.control.arbiter.active);
+    }
+    if (may) {
+      candidates.push({
+        trackId: tr.id,
+        profileId: tr.profile.id,
+        name: tr.profile.name,
+        color: tr.profile.color,
+        observed,
+      });
+    }
   }
-  if (beforeEnabled && !state.toggle.enabled) {
-    mark("off", "pass", 0.9, "single fist-open / panic");
-    state.control.setEnabled({ systemOn: false });
-    await router.panic(ts);
+
+  const drv = state.driver.update(ts, candidates);
+  for (const ev of drv.events || []) {
+    if (ev.type === "passed") showControlToast(ev.name, ev.color);
   }
-  setSysBadge();
 
-  updateLiveTags(hands, body, lock);
-  if (state.distSample) tickDistance(ts, hands);
-  tickGuide(ts, dt, hands, body, analysis3d);
-  tickRecorder(ts, hands, body);
-  tickHeldPose(ts, dt, hands, body, analysis3d);
-
-  const mappingOn = state.toggle.enabled || state.testMode;
-  if (mappingOn) {
-    if (state.testMode && !router.systemOn) router.systemOn = true;
-    await runMappings(ts, hands, body);
+  const focus = tracks.find((tr) => tr.profile?.id === state.selectedProfileId) || tracks[0] || null;
+  if (focus) {
+    state.body = focus.body;
+    state.poseLm = focus.imageLm;
+    state.poseWorld = focus.worldLm;
+    state.analysis3d = focus.analysis3d;
+    state.left = focus.hands?.left || null;
+    state.right = focus.hands?.right || null;
+    const calib = state.calib.update(ts, focus.body);
+    drawOverlay(focus.body, focus.hands || {}, calib);
+    renderCalib(calib);
+    if (calib.green && calib.ready) mark("calib", "pass", 1, "overlay hid after a steady pose");
+    if (state.distSample) tickDistance(ts, focus.hands || {});
+    tickGuide(ts, dt, focus.hands, focus.body, focus.analysis3d);
+    tickRecorder(ts, focus.hands, focus.body);
+    tickHeldPose(ts, dt, focus.hands, focus.body, focus.analysis3d);
+    if (focus.profile && focus.proportions && state.guide?.phase && state.guide.phase !== "idle") {
+      // proportions saved on calib Got it via captureGuideCalib
+    }
   } else {
-    $("cursor").hidden = true;
-    state.pointSince = null;
-    state.dragging = false;
-    state.hoverOn = false;
-    state.smoother.reset();
+    drawOverlay(null, { left: null, right: null, list: [] }, null);
   }
-  updateDebug(hands, body, lock);
+
+  const driverTrack = tracks.find((tr) => tr.id === drv.driverId);
+  const driverMay = !!(driverTrack && candidates.some((c) => c.trackId === drv.driverId) && health.routesAllowed && !pointerSuppressed);
+
+  if (driverMay) {
+    const sess = sessionFor(driverTrack.id);
+    const prevControl = state.control;
+    const prevPunch = state.punchHist;
+    const prevToggle = state.toggle;
+    state.control = sess.control;
+    state.punchHist = sess.punchHist;
+    state.toggle = sess.toggle;
+    state.pointSince = sess.pointSince;
+    state.lastPoint = sess.lastPoint;
+    state.dragging = sess.dragging;
+    state.hoverOn = sess.hoverOn;
+    state.lastClickAt = sess.lastClickAt;
+    state.lastPunchAt = sess.lastPunchAt;
+    state.lastScrollAt = sess.lastScrollAt;
+    state.lastZoomAt = sess.lastZoomAt;
+    state.lastZoomSpan = sess.lastZoomSpan;
+    state.lastKeyComboAt = sess.lastKeyComboAt;
+    state.lastCustomFireAt = sess.lastCustomFireAt;
+    router.systemOn = true;
+    sess.control.setEnabled({ systemOn: true, testMode: state.testMode });
+    try {
+      await runMappings(ts, driverTrack.hands, driverTrack.body, {
+        profile: driverTrack.profile,
+        analysis3d: driverTrack.analysis3d,
+        sess,
+      });
+    } finally {
+      sess.punchHist = state.punchHist;
+      sess.pointSince = state.pointSince;
+      sess.lastPoint = state.lastPoint;
+      sess.dragging = state.dragging;
+      sess.hoverOn = state.hoverOn;
+      sess.lastClickAt = state.lastClickAt;
+      sess.lastPunchAt = state.lastPunchAt;
+      sess.lastScrollAt = state.lastScrollAt;
+      sess.lastZoomAt = state.lastZoomAt;
+      sess.lastZoomSpan = state.lastZoomSpan;
+      sess.lastKeyComboAt = state.lastKeyComboAt;
+      sess.lastCustomFireAt = state.lastCustomFireAt;
+      state.control = prevControl;
+      state.punchHist = prevPunch;
+      state.toggle = prevToggle;
+    }
+  } else {
+    if (!drv.driverId) $("cursor").hidden = true;
+  }
+
+  const show3d = !state.batterySaver && (anyOn || state.show3dOff);
+  if (show3d && ts - (state.lastDrawAt || 0) >= 1000 / (POWER.drawFps || 15)) {
+    state.lastDrawAt = ts;
+    showLive3d();
+    updateFingerTrail(focus?.analysis3d, ts);
+    drawLivePeople(tracks);
+  } else if (!show3d) {
+    hideLive3d();
+  }
+
+  updateLiveTags(focus?.hands || { left: state.left, right: state.right }, focus?.body || state.body, lock);
+  updateDebug(focus?.hands || { left: state.left, right: state.right }, focus?.body || state.body, lock);
+  setSysBadge();
+  maybeAutosaveSession(ts);
   refreshResultsQuiet();
 }
+
 
 function classifyFrameHands(handRes) {
   const out = { left: null, right: null, list: [] };
@@ -596,10 +1144,15 @@ function handleToggleEvents(events, t, lock, near) {
   }
 }
 
-async function runMappings(t, hands, body) {
+async function runMappings(t, hands, body, opts = {}) {
   // Belt and suspenders: never route while the system is OFF.
   // Test mode is a manual checkbox only — posture / re-acquire cannot enable this.
+  const health = currentCameraHealth();
+  if (!health.routesAllowed) return;
+  if (state.inputGuard.shouldSuppressGesture(t)) return;
   if (!state.control.enabled) return;
+  const profile = opts.profile || state.profile;
+  if (opts.analysis3d) state.analysis3d = opts.analysis3d;
 
   const pointing = onePointing(hands);
   const onePalm = oneOpenPalm(hands);
@@ -616,9 +1169,9 @@ async function runMappings(t, hands, body) {
   const spread = state.analysis3d?.spread?.mode ? state.analysis3d.spread : spread2;
   const posture = state.analysis3d?.posture?.posture || "standing";
   const liveSig = poseSignatureFrom(state.analysis3d, hands, body);
-  const custom = bestCustomMatch(liveSig, state.profile.customGestures, posture);
+  const custom = bestCustomMatch(liveSig, profile.customGestures, posture);
   if (custom && t - state.lastCustomFireAt > 600) {
-    const planned = planRoutes({ enabled: true, profile: state.profile, posture, customMatch: custom });
+    const planned = planRoutes({ enabled: true, profile, posture, customMatch: custom });
     const route = planned[0];
     if (route) {
       state.lastCustomFireAt = t;
@@ -635,12 +1188,25 @@ async function runMappings(t, hands, body) {
   const observed = pickObserved(detected, state.control.arbiter.active);
   const cursorHand = pointing || (observed === "point" || state.control.arbiter.active === "point" ? (hands.left || hands.right) : null);
   const pick = observed === "point" || state.control.arbiter.active === "point" ? pickCursorPoint(cursorHand, body) : null;
+  if (pick) {
+    const rel = relativeFingertip(pick, state.analysis3d, state.poseLm || opts.imageLm);
+    if (rel) pick.relativeTip = rel;
+  }
   const gain = pick ? distanceGain(pick.palmSize) : 1;
   const hoverHeld = state.pointSince != null && t - state.pointSince >= CONFIG.pointHoldMs;
   const last = state.lastPoint;
   // Movement is decided after the cursor updates; first pass hoverHeld only.
 
-  const result = state.control.step(t, { observed, pick, gain, hoverHeld: false, hoverMoved: false });
+  const stage = $("stage");
+  if (state.control.cursorMode !== (state.cursorMode || "relative")) {
+    state.control.setCursorMode(state.cursorMode || "relative");
+  }
+  const result = state.control.step(t, {
+    observed, pick, gain, hoverHeld: false, hoverMoved: false,
+    snapTargets: collectSnapTargets(),
+    stageW: stage?.clientWidth || 360,
+    stageH: stage?.clientHeight || 480,
+  });
   state.cursorSource = pick?.source || result.pick?.source || null;
   state.cursorGain = gain;
 
@@ -799,7 +1365,12 @@ function localParams(pt) {
 }
 
 function maybeHit(kind) {
-  // Point + palm on the Pause button (or Click target) using the last cursor.
+  // Designed hits only (stage Pause, dummy-hit). Never synthesise generic DOM clicks.
+  const t = performance.now();
+  if (state.inputGuard.shouldSuppressGesture(t)) return;
+  if (!designedHitAllowed("stage-pause") && !designedHitAllowed("dummy-hit") && !designedHitAllowed("btn-video-pause")) return;
+  const health = currentCameraHealth();
+  if (!health.routesAllowed) return;
   const stage = $("stage").getBoundingClientRect();
   const x = stage.left + state.cursor.x * stage.width;
   const y = stage.top + state.cursor.y * stage.height;
@@ -849,6 +1420,8 @@ function ensureStagePause() {
 
 function renderCalib(calib) {
   const box = $("calib");
+  if (!box) return;
+  if (!calib) { box.hidden = true; return; }
   box.hidden = !calib.visible;
   box.classList.toggle("green", !!calib.green);
   $("calib-bar").style.width = Math.round((calib.progress || 0) * 100) + "%";
@@ -881,7 +1454,7 @@ function drawOverlay(body, hands, calib) {
     ctx.arc(q.x, q.y, 5, 0, Math.PI * 2);
     ctx.fill();
   };
-  if (calib.visible) {
+  if (calib?.visible && body) {
     drawPt(body.head, "#3df58f");
     drawPt(body.leftHand, body.inFrame.leftHand ? "#3df58f" : "#f3c56b");
     drawPt(body.rightHand, body.inFrame.rightHand ? "#3df58f" : "#f3c56b");
@@ -1123,16 +1696,29 @@ function collectResults() {
     device: "DUM-E=MC²",
     deviceOnline: false,
     preview: "preview-f912b5d0",
-    version: "v2-preview",
+    version: "v4-preview",
     cursorSource: state.cursorSource,
     cursorGain: state.cursorGain,
+    cursorMode: state.cursorMode || "relative",
     posture: state.analysis3d?.posture || null,
     postureCalib: state.profile.postureCalib || null,
     mappings: state.profile.mappings || null,
     at: new Date().toISOString(),
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
-    camera: { facing: state.facing, running: !!state.stream },
-    gesturesEnabled: state.toggle.enabled || state.testMode,
+    camera: {
+      facing: state.facing,
+      running: !!state.stream,
+      requested: state.actualRes?.requested || state.cameraResId || CAMERA_RES_DEFAULT,
+      used: state.actualRes?.used || null,
+      actualWidth: state.actualRes?.width || 0,
+      actualHeight: state.actualRes?.height || 0,
+      actual: state.actualRes,
+      constraintsLocked: !!state.sessionConstraints?.locked,
+    },
+    fps: state.fps || 0,
+    lastInferMs: state.lastInferMs || 0,
+    batterySaver: !!state.batterySaver,
+    gesturesEnabled: anyActivated() || state.testMode,
     testMode: state.testMode,
     profile: { id: state.profile.id, name: state.profile.name, role: state.profile.role, version: state.profile.version || 2, calibrated: state.profile.calibrated, customGestures: (state.profile.customGestures || []).map((g) => ({ id: g.id, name: g.name, action: g.action, posture: g.posture || null, kind: g.kind || "motion", keys: g.keys || null })) },
     videoLock: currentLock(),
@@ -1200,14 +1786,18 @@ function renderSets() {
 
 
 function mappingsEnabled() {
-  return state.toggle.enabled || state.testMode;
+  return anyActivated() || state.testMode;
 }
 
 async function routeBound(t, defaultAction, params, gestureId) {
+  const health = currentCameraHealth();
+  if (!health.routesAllowed) return;
+  if (state.inputGuard.shouldSuppressGesture(t)) return;
+  const profile = params?.profileObj || state.profile;
   const posture = state.analysis3d?.posture?.posture || "standing";
   const planned = planRoutes({
     enabled: mappingsEnabled() && state.control.enabled,
-    profile: state.profile,
+    profile,
     posture,
     observed: gestureId,
   });
@@ -1340,6 +1930,57 @@ function drawLiveStick(analysis, hands) {
     else ctx.lineTo(q.x, q.y);
   }
   if (started) ctx.stroke();
+}
+
+function drawLivePeople(tracks) {
+  const canvas = $("live-3d");
+  const labelEl = $("live-3d-label");
+  if (!canvas) return;
+  if (!tracks?.length) {
+    drawLiveStick(state.analysis3d, { left: state.left, right: state.right });
+    return;
+  }
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = "#050a09";
+  ctx.fillRect(0, 0, w, h);
+  if (labelEl) labelEl.textContent = currentLiveLabel();
+  const n = tracks.length;
+  tracks.forEach((tr, i) => {
+    const frame = tr.analysis3d?.frame;
+    const world = tr.worldLm;
+    if (!world || !frame?.ok) return;
+    const pts = world.map((p, k) => {
+      const img = tr.imageLm?.[k];
+      const vis = img ? (img.visibility ?? 1) : (p?.visibility ?? 0);
+      if (!p || vis < 0.35) return null;
+      return toBodyFrame(p, frame);
+    });
+    const cx = (w / (n + 1)) * (i + 1);
+    const projOpts = { yaw: 0.4, pitch: 0.2, scale: n > 1 ? 56 : 72, cx, cy: h * 0.5 };
+    const proj = projectStick(pts, projOpts);
+    const color = tr.profile?.color || "#6a8a80";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    for (const [a, b] of POSE_BONES) {
+      const pa = proj[a], pb = proj[b];
+      if (!pa || !pb) continue;
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+    }
+    for (const p of proj) {
+      if (!p) continue;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tag = tr.profile?.name || (tr.match?.status === "unknown" ? "unknown" : "…");
+    ctx.font = "11px ui-sans-serif, sans-serif";
+    ctx.fillText(tag, cx - 24, 16);
+  });
 }
 
 function tickHeldPose(t, dt, hands, body, analysis3d) {
@@ -1488,6 +2129,22 @@ function updateDebug(hands, body, lock) {
     if (!a3?.frame?.ok) $("dbg-3d").textContent = a3?.worldAvailable ? "world (no torso)" : "no world landmarks";
     else $("dbg-3d").textContent = `${a3.posture?.mode || "full-3d"}${a3.spread?.mode ? " · " + a3.spread.mode : ""}`;
   }
+  if ($("dbg-fps")) $("dbg-fps").textContent = (state.fps || 0).toFixed(1) + (state.lastInferMs ? ` · infer ${state.lastInferMs.toFixed(0)}ms` : "");
+  if ($("dbg-saver")) $("dbg-saver").textContent = state.batterySaver ? "on" : "off";
+  if ($("dbg-people")) {
+    const n = (state.tracks || []).length;
+    const named = (state.tracks || []).filter((tr) => tr.profile).map((tr) => tr.profile.name).join(", ");
+    $("dbg-people").textContent = n ? `${n}${named ? " · " + named : ""}` : "none";
+  }
+  if ($("dbg-res")) {
+    const a = state.actualRes;
+    if (a) $("dbg-res").textContent = `${a.width}×${a.height} (requested ${a.requested})`;
+    else $("dbg-res").textContent = (state.cameraResId || CAMERA_RES_DEFAULT) + " (not started)";
+  }
+  if ($("dbg-cursor") && state.cursorMode) {
+    const base = $("dbg-cursor").textContent;
+    if (base && !base.includes(state.cursorMode)) $("dbg-cursor").textContent = base + " · " + state.cursorMode;
+  }
 }
 
 /* ---------- guided Beans mapping ---------- */
@@ -1521,6 +2178,8 @@ function captureGuideCalib(step) {
   if (!postureName || postureName === "unknown") return;
   const sample = capturePostureCalibration(state.poseWorld, state.poseLm, a.frame, { ...a.posture, posture: postureName }, a.spread);
   state.profile.postureCalib = mergePostureCalib(state.profile.postureCalib, sample);
+  const props = captureProportions(state.poseWorld, state.poseLm, state.analysis3d?.frame);
+  if (props) state.profile.proportions = props;
   persistProfile();
   renderProfileCalib();
 }
@@ -1584,7 +2243,7 @@ function renderGuide(snap) {
   }
   if (snap.phase === "complete") {
     title.textContent = "Mapping complete";
-    hint.textContent = "Beans’ default poses are saved on this device.";
+    hint.textContent = "B34N5 default poses are saved on this device.";
     start.textContent = "Map again";
     $("guide-summary").hidden = false;
     const sum = summariseGuide(snap.results, state.guide.steps || LIVE_GUIDE_STEPS);
@@ -1594,6 +2253,7 @@ function renderGuide(snap) {
     renderProfileCalib();
     $("guide-summary").innerHTML = snap.results.map((r) => `<li class="${r.ok ? "ok" : ""}">${esc(r.title)} — ${r.ok ? "Got it" : (r.skipped ? "Skipped" : "Not captured")}</li>`).join("");
     drawGuideArt(null);
+    autoDownloadMappingResults();
     return;
   }
   const step = snap.step;
@@ -1715,29 +2375,83 @@ function renderMineList() {
   }
 }
 
-const PROFILE_KEY = "b34n5.gestureTest.beansProfile.v2";
+const PROFILE_KEY = "b34n5.gestureTest.profileStore.v3";
+const PROFILE_KEY_V2 = "b34n5.gestureTest.beansProfile.v2";
 const PROFILE_KEY_V1 = "b34n5.gestureTest.beansProfile.v1";
+const CURSOR_MODE_KEY = "b34n5.gestureTest.cursorMode.v1";
 function persistProfile() {
+  const selected = selectedProfile() || state.profile;
+  if (selected && state.profiles) {
+    const i = state.profiles.findIndex((p) => p.id === selected.id);
+    if (i >= 0) state.profiles[i] = selected;
+  }
+  state.profile = selected || state.profile;
   saveJson(PROFILE_KEY, {
-    version: 2,
-    customGestures: state.profile.customGestures,
-    calibrated: state.profile.calibrated,
-    calibration: state.profile.calibration,
-    postureCalib: state.profile.postureCalib,
-    mappings: state.profile.mappings,
+    version: 3,
+    profiles: state.profiles,
+    selectedId: state.selectedProfileId,
     targetSelection: router.selectedIds(),
   });
 }
 function restoreProfile() {
-  const saved = loadJson(PROFILE_KEY, null) || loadJson(PROFILE_KEY_V1, null);
-  if (!saved) return;
-  state.profile = normalizeProfile({ ...state.profile, ...saved });
-  if (Array.isArray(saved.targetSelection)) router.applySelection(saved.targetSelection);
+  const raw = loadJson(PROFILE_KEY, null);
+  const v2 = loadJson(PROFILE_KEY_V2, null);
+  const v1 = loadJson(PROFILE_KEY_V1, null);
+  const store = normalizeProfileStore(raw, v2, v1);
+  state.profiles = store.profiles;
+  state.selectedProfileId = store.selectedId || "beans";
+  state.profile = state.profiles.find((p) => p.id === state.selectedProfileId) || state.profiles[0] || createBeansProfile();
+  if (Array.isArray(store.targetSelection) && store.targetSelection.length) router.applySelection(store.targetSelection);
+  else if (Array.isArray(state.profile.targetSelection)) router.applySelection(state.profile.targetSelection);
+}
+function renderProfileList() {
+  const ul = $("profile-list");
+  if (!ul) return;
+  ul.innerHTML = "";
+  for (const p of state.profiles || []) {
+    const li = document.createElement("li");
+    li.className = "profile-row" + (p.id === state.selectedProfileId ? " on" : "");
+    const name = document.createElement("button");
+    name.type = "button";
+    name.className = "tinybtn";
+    name.textContent = p.name + (p.role === "owner" ? " (owner)" : "");
+    name.style.borderColor = p.color || "";
+    name.addEventListener("click", () => {
+      state.selectedProfileId = p.id;
+      state.profile = p;
+      renderProfileList();
+      renderBindings();
+      renderProfileCalib();
+      renderMineList();
+      persistProfile();
+    });
+    const chk = document.createElement("label");
+    chk.className = "switch tight";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = p.hasControl !== false;
+    box.addEventListener("change", async () => {
+      p.hasControl = box.checked;
+      persistProfile();
+      await syncPoseCount();
+      renderProfileList();
+      renderControlChrome();
+    });
+    chk.append(box, document.createTextNode(" Has control"));
+    li.append(name, chk);
+    ul.append(li);
+  }
 }
 
 function wire() {
   restoreTargets();
   restoreProfile();
+  state.cameraResId = loadCameraRes();
+  try { state.cursorMode = localStorage.getItem(CURSOR_MODE_KEY) === "absolute" ? "absolute" : "relative"; } catch { state.cursorMode = "relative"; }
+  state.control.setCursorMode(state.cursorMode);
+  if ($("camera-res")) $("camera-res").value = state.cameraResId;
+  if ($("cursor-mode")) $("cursor-mode").value = state.cursorMode;
+  renderProfileList();
   renderTargets();
   renderGuide(state.guide.snapshot(0));
   renderMineList();
@@ -1769,6 +2483,11 @@ function wire() {
     const t = performance.now();
     state.toggle.panic(t);
     state.control.setEnabled({ systemOn: false });
+    for (const sess of state.sessions.values()) {
+      sess.toggle?.panic?.(t);
+      sess.control?.setEnabled?.({ systemOn: false });
+    }
+    state.driver?.reset?.();
     await router.panic(t);
     setSysBadge();
     mark("off", "pass", 1, "All targets off (panic)");
@@ -1873,7 +2592,10 @@ function wire() {
 
   $("chk-test-mode").addEventListener("change", () => {
     state.testMode = $("chk-test-mode").checked;
-    state.control.setEnabled({ testMode: state.testMode, systemOn: state.toggle.enabled });
+    state.control.setEnabled({ testMode: state.testMode, systemOn: anyActivated() });
+    for (const sess of state.sessions.values()) {
+      sess.control.setEnabled({ testMode: state.testMode, systemOn: sess.toggle?.enabled });
+    }
     if (state.testMode) {
       router.systemOn = true;
       $("cam-status").textContent = "Manual test mode on — mappings run without the fist toggle. This is an override, not automatic. Watch the DUM-E=MC² test screen.";
@@ -2025,6 +2747,79 @@ function wire() {
       if (state.analysis3d) drawLiveStick(state.analysis3d, { left: state.left, right: state.right });
     }, 200);
   });
+  if ($("chk-saver")) {
+    $("chk-saver").addEventListener("change", () => {
+      state.batterySaver = $("chk-saver").checked;
+      if (state.batterySaver) hideLive3d();
+      updateDebug({ left: state.left, right: state.right }, state.body, currentLock());
+    });
+  }
+  if ($("chk-wakelock")) {
+    state.wakeLockWanted = $("chk-wakelock").checked;
+    $("chk-wakelock").addEventListener("change", async () => {
+      state.wakeLockWanted = $("chk-wakelock").checked;
+      if (state.wakeLockWanted) await requestWakeLock();
+      else await releaseWakeLock();
+    });
+  }
+  if ($("chk-show-3d")) {
+    $("chk-show-3d").addEventListener("change", () => {
+      state.show3dOff = $("chk-show-3d").checked;
+    });
+  }
+  if ($("cursor-mode")) {
+    $("cursor-mode").addEventListener("change", () => {
+      state.cursorMode = $("cursor-mode").value === "absolute" ? "absolute" : "relative";
+      state.control.setCursorMode(state.cursorMode);
+      for (const sess of state.sessions.values()) sess.control.setCursorMode(state.cursorMode);
+      try { localStorage.setItem(CURSOR_MODE_KEY, state.cursorMode); } catch {}
+    });
+  }
+  if ($("camera-res")) {
+    $("camera-res").addEventListener("change", () => {
+      const id = saveCameraRes($("camera-res").value);
+      state.cameraResId = id;
+      $("cam-status").textContent = state.stream
+        ? `Resolution saved (${id}). Stop and Start the camera to apply. It is never switched mid-session.`
+        : `Resolution saved (${id}). It will be requested the next time you Start the camera.`;
+    });
+  }
+  if ($("btn-camera-retry")) $("btn-camera-retry").addEventListener("click", () => startCamera());
+  if ($("btn-download-last")) $("btn-download-last").addEventListener("click", () => downloadLastSession());
+  if ($("btn-profile-create")) {
+    $("btn-profile-create").addEventListener("click", async () => {
+      const name = ($("profile-new-name")?.value || "").trim();
+      if (!name) return;
+      const p = createNamedProfile(name, { existing: state.profiles });
+      state.profiles.push(p);
+      state.selectedProfileId = p.id;
+      state.profile = p;
+      persistProfile();
+      renderProfileList();
+      renderBindings();
+      await syncPoseCount();
+      state.guide = new GuidedMapper(LIVE_GUIDE_STEPS);
+      state.mappingDownloadDone = false;
+      state.guide.start(performance.now());
+      renderGuide(state.guide.snapshot(0));
+      $("profile-new-name").value = "";
+    });
+  }
+  attachInputGuard(state.inputGuard, document, () => performance.now());
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "hidden") {
+      // Pause inference (loop short-circuits). Camera may also stop; the alert shows on resume if so.
+    } else {
+      renderCameraAlert(currentCameraHealth());
+      if (state.wakeLockWanted) await requestWakeLock();
+    }
+  });
+  if (navigator.mediaDevices?.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", () => {
+      const live = state.stream?.getVideoTracks?.().some((tr) => tr.readyState === "live");
+      if (state.stream && !live) onCameraLost("unplugged");
+    });
+  }
   router.connectActive().then(() => renderTargets());
 }
 
