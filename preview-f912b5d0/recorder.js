@@ -1,6 +1,7 @@
 /* MC² by B34N5 — My Gestures recorder. © B34N5 2026 */
 
 import { dist2, clamp } from "./gestures.js";
+import { signaturePointsFrom } from "./body3d.js";
 
 export const RECORDER = {
   takeMs: 1500,
@@ -141,4 +142,170 @@ export function replayFrame(takes, t, loopMs) {
     if ((f.t || 0) - start <= u) best = f;
   }
   return best;
+}
+
+
+/** Compact body-relative signature of a held pose / body position. */
+export function poseSignatureFrom(analysis3d, hands, body) {
+  const frame = analysis3d?.frame;
+  const points = {};
+  const take = (name, p) => {
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+      points[name] = { x: p.x, y: p.y, z: p.z || 0 };
+    }
+  };
+  const from3d = analysis3d?.signaturePoints || (frame?.ok ? signaturePointsFrom(analysis3d.worldLm, analysis3d.imageLm, frame) : {});
+  for (const [k, v] of Object.entries(from3d || {})) take(k, v);
+  if (body) {
+    if (!points.head && body.head) take("head", body.head);
+    if (!points.midShoulder && body.midShoulder) take("midShoulder", body.midShoulder);
+    if (!points.midHip && body.midHip) take("midHip", body.midHip);
+    if (!points.leftHand && body.leftHand) take("leftHand", body.leftHand);
+    if (!points.rightHand && body.rightHand) take("rightHand", body.rightHand);
+  }
+  return {
+    posture: analysis3d?.posture?.posture || "unknown",
+    hands: { left: hands?.left?.pose || null, right: hands?.right?.pose || null },
+    points,
+  };
+}
+
+export function signatureScore(a, b) {
+  if (!a || !b) return 0;
+  const keys = new Set([...Object.keys(a.points || {}), ...Object.keys(b.points || {})]);
+  let sum = 0;
+  let n = 0;
+  for (const k of keys) {
+    const pa = a.points?.[k];
+    const pb = b.points?.[k];
+    if (!pa || !pb) continue;
+    const d = Math.hypot(pa.x - pb.x, pa.y - pb.y, (pa.z || 0) - (pb.z || 0));
+    sum += d;
+    n += 1;
+  }
+  if (!n) return 0;
+  const geom = clamp(1 - (sum / n) / 0.45, 0, 1);
+  const hands = (a.hands?.left === b.hands?.left ? 0.5 : 0) + (a.hands?.right === b.hands?.right ? 0.5 : 0);
+  return clamp(geom * 0.75 + hands * 0.25, 0, 1);
+}
+
+export function bestCustomMatch(liveSig, gestures, posture, threshold = 0.82) {
+  let best = null;
+  let score = 0;
+  for (const g of gestures || []) {
+    if (g.kind && g.kind !== "held-pose") continue;
+    if (!g.signature) continue;
+    if ((g.posture || "standing") !== (posture || "standing")) continue;
+    const s = signatureScore(liveSig, g.signature);
+    if (s > score) {
+      score = s;
+      best = g;
+    }
+  }
+  if (!best || score < threshold) return null;
+  return { ...best, matchScore: score };
+}
+
+/**
+ * Hold-this-pose capture for self-mapping (one stable hold, then Got it).
+ * phase: idle | hold | gotit
+ */
+export class HeldPoseCapture {
+  constructor({ holdMs = 1500, maxMs = 3000, decay = 1.6 } = {}) {
+    this.holdMs = holdMs;
+    this.maxMs = maxMs;
+    this.decay = decay;
+    this.phase = "idle";
+    this.stableMs = 0;
+    this.startedAt = 0;
+    this.frames = [];
+    this.signature = null;
+    this.progress = 0;
+  }
+
+  start(t) {
+    this.phase = "hold";
+    this.stableMs = 0;
+    this.startedAt = t;
+    this.frames = [];
+    this.signature = null;
+    this.progress = 0;
+    return this.snapshot(t);
+  }
+
+  reset() {
+    this.phase = "idle";
+    this.stableMs = 0;
+    this.frames = [];
+    this.signature = null;
+    this.progress = 0;
+  }
+
+  update(t, { visible, still, signature }, dt) {
+    if (this.phase !== "hold") return this.snapshot(t);
+    const ok = !!visible && still !== false && !!signature;
+    if (ok) {
+      this.stableMs += dt;
+      this.frames.push({ t, signature });
+    } else {
+      this.stableMs = Math.max(0, this.stableMs - dt * this.decay);
+    }
+    this.progress = Math.min(1, this.stableMs / this.holdMs);
+    if (this.stableMs >= this.holdMs) {
+      this.phase = "gotit";
+      this.signature = averageSignatures(this.frames.map((f) => f.signature));
+      this.progress = 1;
+    } else if (t - this.startedAt >= this.maxMs && this.stableMs < this.holdMs) {
+      // stay in hold; caller may show a hint. Do not force-fail.
+    }
+    return this.snapshot(t);
+  }
+
+  snapshot(t) {
+    return {
+      phase: this.phase,
+      progress: this.progress,
+      stableMs: this.stableMs,
+      signature: this.signature,
+      t,
+    };
+  }
+}
+
+function averageSignatures(list) {
+  const pts = {};
+  const counts = {};
+  const hands = { left: {}, right: {} };
+  let posture = "unknown";
+  for (const s of list || []) {
+    if (!s) continue;
+    if (s.posture && s.posture !== "unknown") posture = s.posture;
+    for (const [k, p] of Object.entries(s.points || {})) {
+      if (!pts[k]) pts[k] = { x: 0, y: 0, z: 0 };
+      pts[k].x += p.x; pts[k].y += p.y; pts[k].z += p.z || 0;
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    if (s.hands?.left) hands.left[s.hands.left] = (hands.left[s.hands.left] || 0) + 1;
+    if (s.hands?.right) hands.right[s.hands.right] = (hands.right[s.hands.right] || 0) + 1;
+  }
+  const points = {};
+  for (const [k, p] of Object.entries(pts)) {
+    const n = counts[k] || 1;
+    points[k] = { x: p.x / n, y: p.y / n, z: p.z / n };
+  }
+  const mode = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  return { posture, hands: { left: mode(hands.left), right: mode(hands.right) }, points };
+}
+
+export function heldPoseToGesture({ name, action, keys, posture, signature }) {
+  return {
+    id: `h-${Date.now().toString(36)}`,
+    kind: "held-pose",
+    name: name || "Untitled pose",
+    action,
+    keys: keys || null,
+    posture: posture || signature?.posture || "standing",
+    signature,
+    createdAt: new Date().toISOString(),
+  };
 }

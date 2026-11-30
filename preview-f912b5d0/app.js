@@ -27,8 +27,21 @@ import {
   createBeansProfile,
   GuidedMapper,
   GUIDE_STEPS,
+  LIVE_GUIDE_STEPS,
   summariseGuide,
   guideSample,
+  bindingsFor,
+  resolveBinding,
+  setBinding,
+  clearSittingOverride,
+  planRoutes,
+  keyComboEvent,
+  formatKeyCombo,
+  parseKeyCombo,
+  collisionCheck,
+  normalizeProfile,
+  BINDABLE_ACTIONS,
+  KEY_COMBO_PRESETS,
 } from "./profiles.js";
 
 import {
@@ -36,6 +49,11 @@ import {
   skeletonFromFrame,
   replayFrame,
   sequenceScore,
+  HeldPoseCapture,
+  poseSignatureFrom,
+  signatureScore,
+  bestCustomMatch,
+  heldPoseToGesture,
 } from "./recorder.js";
 
 import {
@@ -46,6 +64,19 @@ import {
   pickObserved,
   FEEL,
 } from "./control.js";
+
+import {
+  analysePose3D,
+  capturePostureCalibration,
+  mergePostureCalib,
+  projectStick,
+  POSE_BONES,
+  toBodyFrame,
+  bothIndexAxes,
+  describeLiveGesture,
+  vadd,
+  vscale,
+} from "./body3d.js";
 
 import {
   defaultTargetCatalog,
@@ -118,9 +149,18 @@ const state = {
   lastRoutedSummary: "none yet",
   poseLm: null,
   profile: createBeansProfile(),
-  guide: new GuidedMapper(),
+  guide: new GuidedMapper(LIVE_GUIDE_STEPS),
   guideSnap: null,
   recorder: new GestureRecorder(),
+  held: new HeldPoseCapture(),
+  mineMode: "motion",
+  bindPosture: "standing",
+  analysis3d: null,
+  poseWorld: null,
+  fingerTrail: [],
+  lastKeyComboAt: 0,
+  lastCustomFireAt: 0,
+  lastLiveLabel: "none (inactive)",
   replayRaf: 0,
   deviceOnline: false,
   control: new ControlSession(),
@@ -395,7 +435,7 @@ async function startCamera() {
   video.setAttribute("playsinline", "true");
   await video.play().catch(() => {});
   $("btn-camera").textContent = "Restart camera";
-  $("cam-status").textContent = `Camera on (${state.facing === "user" ? "front" : "rear"}). Prop the phone in portrait, 2–3 m away.`;
+  $("cam-status").textContent = `Camera on (${state.facing === "user" ? "front" : "rear"}). Prop this device up, 2–3 m away, portrait or landscape.`;
   if (!state.running) {
     state.running = true;
     requestAnimationFrame(loop);
@@ -434,9 +474,13 @@ async function loop(ts) {
   }
 
   const poseLm = poseRes?.landmarks?.[0] || null;
+  const poseWorld = poseRes?.worldLandmarks?.[0] || null;
   state.poseLm = poseLm;
+  state.poseWorld = poseWorld;
   const body = assessBody(poseLm, state.body, dt);
   state.body = body;
+  const analysis3d = analysePose3D(poseWorld, poseLm, state.profile.postureCalib);
+  state.analysis3d = analysis3d;
 
   const mpHands = classifyFrameHands(handRes);
   const hands = mergeHandSources(mpHands, poseLm, body.shoulderWidth);
@@ -445,6 +489,8 @@ async function loop(ts) {
 
   const calib = state.calib.update(ts, body);
   drawOverlay(body, hands, calib);
+  updateFingerTrail(analysis3d, ts);
+  drawLiveStick(analysis3d, hands);
   renderCalib(calib);
   if (calib.green && calib.ready) mark("calib", "pass", 1, "overlay hid after a steady pose");
 
@@ -460,7 +506,7 @@ async function loop(ts) {
     bothFists,
     bothOpen,
     handsSynced: synced,
-    handsInBand: body.handsInBand,
+    handsInBand: analysis3d?.toggleBand || body.handsInBand,
     bodyStill: body.bodyStill,
     exerciseMotion: body.exerciseMotion,
     nearBeat: near,
@@ -482,8 +528,9 @@ async function loop(ts) {
 
   updateLiveTags(hands, body, lock);
   if (state.distSample) tickDistance(ts, hands);
-  tickGuide(ts, dt, hands, body);
+  tickGuide(ts, dt, hands, body, analysis3d);
   tickRecorder(ts, hands, body);
+  tickHeldPose(ts, dt, hands, body, analysis3d);
 
   const mappingOn = state.toggle.enabled || state.testMode;
   if (mappingOn) {
@@ -511,6 +558,8 @@ function classifyFrameHands(handRes) {
     const score = cat?.score ?? 1;
     const cls = classifyHand(lms[i], score);
     cls.handedness = label.includes("left") ? "left" : label.includes("right") ? "right" : "unknown";
+    const world = handRes?.worldLandmarks?.[i] || null;
+    if (world) cls.worldLandmarks = world;
     out.list.push(cls);
     if (cls.handedness === "left" && !out.left) out.left = cls;
     else if (cls.handedness === "right" && !out.right) out.right = cls;
@@ -563,7 +612,25 @@ async function runMappings(t, hands, body) {
     state.punchHist = [];
   }
   const punch = detectPunch(state.punchHist, t);
-  const spread = detectArmSpread(body);
+  const spread2 = detectArmSpread(body);
+  const spread = state.analysis3d?.spread?.mode ? state.analysis3d.spread : spread2;
+  const posture = state.analysis3d?.posture?.posture || "standing";
+  const liveSig = poseSignatureFrom(state.analysis3d, hands, body);
+  const custom = bestCustomMatch(liveSig, state.profile.customGestures, posture);
+  if (custom && t - state.lastCustomFireAt > 600) {
+    const planned = planRoutes({ enabled: true, profile: state.profile, posture, customMatch: custom });
+    const route = planned[0];
+    if (route) {
+      state.lastCustomFireAt = t;
+      if (route.action === "key-combo") {
+        const ev = keyComboEvent(route.keys, { t, gesture: custom.id, posture, name: custom.name });
+        await router.route("key-combo", ev);
+      } else {
+        await router.route(route.action, { t, source: "custom", name: custom.name, posture, confidence: custom.matchScore });
+      }
+      return;
+    }
+  }
   const detected = detectChannels({ pointing, onePalm, punch: punch.punch, spread });
   const observed = pickObserved(detected, state.control.arbiter.active);
   const cursorHand = pointing || (observed === "point" || state.control.arbiter.active === "point" ? (hands.left || hands.right) : null);
@@ -599,21 +666,21 @@ async function runMappings(t, hands, body) {
     if (act.type === "left-click") {
       if (t - state.lastClickAt > 450) {
         state.lastClickAt = t;
-        await router.route("left-click", { t, x: state.cursor.x, y: state.cursor.y, ...localParams(state.cursor) });
+        await routeBound(t, "left-click", { t, x: state.cursor.x, y: state.cursor.y, ...localParams(state.cursor) }, "palm");
         mark("palm", "pass", onePalm?.confidence || 0.6, "open palm");
         maybeHit("left");
       }
     } else if (act.type === "right-click") {
       if (t - state.lastPunchAt > 500) {
         state.lastPunchAt = t;
-        await router.route("right-click", { t, confidence: punch.confidence });
+        await routeBound(t, "right-click", { t, confidence: punch.confidence }, "punch");
         mark("punch", "pass", punch.confidence, "punch detected");
         maybeHit("right");
       }
     } else if (act.type === "scroll") {
       if (t - state.lastScrollAt > 80) {
         state.lastScrollAt = t;
-        await router.route("scroll", { t, delta: spread.scrollDelta, confidence: spread.confidence });
+        await routeBound(t, "scroll", { t, delta: spread.scrollDelta, confidence: spread.confidence }, "scroll");
         mark("scroll", "pass", spread.confidence, "vertical arm spread");
       }
     } else if (act.type === "zoom") {
@@ -622,7 +689,7 @@ async function runMappings(t, hands, body) {
         const prev = state.lastZoomSpan ?? spread.span;
         const delta = spread.span - prev;
         state.lastZoomSpan = spread.span;
-        await router.route("zoom", { t, delta, factor: 1 + delta * 0.15, span: spread.span, confidence: spread.confidence });
+        await routeBound(t, "zoom", { t, delta, factor: 1 + delta * 0.15, span: spread.span, confidence: spread.confidence }, "zoom");
         mark("zoom", "pass", spread.confidence, "horizontal arm spread");
       }
     } else if (act.type === "cursor-move" || act.type === "cursor-engage" || act.type === "cursor-reacquire") {
@@ -1055,17 +1122,19 @@ function collectResults() {
     tool: "MC² by B34N5",
     device: "DUM-E=MC²",
     deviceOnline: false,
-  control: new ControlSession(),
-  cursorSource: null,
-  cursorGain: 1,
     preview: "preview-f912b5d0",
     version: "v2-preview",
+    cursorSource: state.cursorSource,
+    cursorGain: state.cursorGain,
+    posture: state.analysis3d?.posture || null,
+    postureCalib: state.profile.postureCalib || null,
+    mappings: state.profile.mappings || null,
     at: new Date().toISOString(),
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
     camera: { facing: state.facing, running: !!state.stream },
     gesturesEnabled: state.toggle.enabled || state.testMode,
     testMode: state.testMode,
-    profile: { id: state.profile.id, name: state.profile.name, role: state.profile.role, calibrated: state.profile.calibrated, customGestures: (state.profile.customGestures || []).map((g) => ({ id: g.id, name: g.name, action: g.action })) },
+    profile: { id: state.profile.id, name: state.profile.name, role: state.profile.role, version: state.profile.version || 2, calibrated: state.profile.calibrated, customGestures: (state.profile.customGestures || []).map((g) => ({ id: g.id, name: g.name, action: g.action, posture: g.posture || null, kind: g.kind || "motion", keys: g.keys || null })) },
     videoLock: currentLock(),
     checks: CHECKS.map((c) => ({ id: c.id, name: c.name, ...state.checks[c.id] })),
     distance: state.distResults,
@@ -1096,7 +1165,7 @@ function renderSets() {
   const sets = listMappingSets();
   ul.innerHTML = "";
   if (!sets.length) {
-    ul.innerHTML = "<li class='tiny'>No sets saved on this phone yet.</li>";
+    ul.innerHTML = "<li class='tiny'>No sets saved on this device yet.</li>";
     return;
   }
   for (const s of sets) {
@@ -1132,6 +1201,230 @@ function renderSets() {
 
 function mappingsEnabled() {
   return state.toggle.enabled || state.testMode;
+}
+
+async function routeBound(t, defaultAction, params, gestureId) {
+  const posture = state.analysis3d?.posture?.posture || "standing";
+  const planned = planRoutes({
+    enabled: mappingsEnabled() && state.control.enabled,
+    profile: state.profile,
+    posture,
+    observed: gestureId,
+  });
+  const route = planned[0];
+  if (!route) return;
+  if (route.action === "key-combo") {
+    if (t - (state.lastKeyComboAt || 0) < 600) return;
+    state.lastKeyComboAt = t;
+    const ev = keyComboEvent(route.keys, { t, gesture: gestureId, posture });
+    await router.route("key-combo", ev);
+    return;
+  }
+  await router.route(route.action || defaultAction, params);
+}
+
+function currentLiveLabel() {
+  const a = state.analysis3d;
+  const posture = a?.posture?.posture || "standing";
+  const observed = state.control?.arbiter?.active || a?.spread?.mode || null;
+  const binding = observed ? resolveBinding(state.profile, posture, observed === "left-click" ? "palm" : observed) : null;
+  const liveSig = a ? poseSignatureFrom(a, { left: state.left, right: state.right }, state.body) : null;
+  const custom = liveSig ? bestCustomMatch(liveSig, state.profile.customGestures, posture) : null;
+  const label = describeLiveGesture({
+    observed,
+    spread: a?.spread,
+    custom,
+    binding,
+    enabled: mappingsEnabled(),
+  });
+  state.lastLiveLabel = label;
+  return label;
+}
+
+function updateFingerTrail(analysis, t) {
+  if (!analysis?.frame?.ok) return;
+  const axes = bothIndexAxes(state.poseWorld, state.poseLm, analysis.frame);
+  const tip = axes.right?.tip || axes.left?.tip;
+  if (!tip) return;
+  const last = state.fingerTrail[state.fingerTrail.length - 1];
+  state.fingerTrail.push({ t, ...tip, side: axes.right?.tip ? "right" : "left" });
+  if (state.fingerTrail.length > 16) state.fingerTrail.shift();
+}
+
+function drawLiveStick(analysis, hands) {
+  const canvas = $("live-3d");
+  const labelEl = $("live-3d-label");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = "#050a09";
+  ctx.fillRect(0, 0, w, h);
+  const label = currentLiveLabel();
+  if (labelEl) labelEl.textContent = label;
+  const frame = analysis?.frame;
+  const world = state.poseWorld;
+  if (!world || !frame?.ok) {
+    ctx.fillStyle = "#6a8a80";
+    ctx.font = "11px ui-monospace, monospace";
+    ctx.fillText("no 3D pose yet", 18, h / 2);
+    return;
+  }
+  const pts = world.map((p, i) => {
+    const img = state.poseLm?.[i];
+    const vis = img ? (img.visibility ?? 1) : (p?.visibility ?? 0);
+    if (!p || vis < 0.35) return null;
+    return toBodyFrame(p, frame);
+  });
+  const projOpts = { yaw: 0.4, pitch: 0.2, scale: 72, cx: w / 2, cy: h * 0.5 };
+  const proj = projectStick(pts, projOpts);
+  ctx.strokeStyle = "#3df58f";
+  ctx.fillStyle = "#5ff0c8";
+  ctx.lineWidth = 2;
+  for (const [a, b] of POSE_BONES) {
+    const pa = proj[a], pb = proj[b];
+    if (!pa || !pb) continue;
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+  }
+  for (const p of proj) {
+    if (!p) continue;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Index-finger direction + motion trail (view only; does not route while OFF).
+  const axes = bothIndexAxes(world, state.poseLm, frame);
+  const drawAxis = (ax) => {
+    if (!ax) return;
+    const ext = vadd(ax.tip, vscale(ax.dir, 0.22));
+    const [pw, pt, pe] = projectStick([ax.wrist, ax.tip, ext], projOpts);
+    if (!pw || !pt) return;
+    ctx.strokeStyle = "#f3c56b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pw.x, pw.y);
+    ctx.lineTo((pe || pt).x, (pe || pt).y);
+    ctx.stroke();
+    ctx.fillStyle = "#f3c56b";
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    // Cursor-delta / tip-motion arrow
+    const trail = state.fingerTrail.filter((q) => q.side === ax.side);
+    if (trail.length >= 2) {
+      const a = trail[0], b = trail[trail.length - 1];
+      const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z || 0) - (a.z || 0);
+      const end = { x: ax.tip.x + dx, y: ax.tip.y + dy, z: (ax.tip.z || 0) + dz };
+      const [pa, pb] = projectStick([ax.tip, end], projOpts);
+      if (pa && pb) {
+        ctx.strokeStyle = "#5ff0c8";
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      }
+    }
+  };
+  drawAxis(axes.left);
+  drawAxis(axes.right);
+  const trailProj = projectStick(state.fingerTrail, projOpts);
+  ctx.strokeStyle = "#5ff0c888";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  let started = false;
+  for (const q of trailProj) {
+    if (!q) continue;
+    if (!started) { ctx.moveTo(q.x, q.y); started = true; }
+    else ctx.lineTo(q.x, q.y);
+  }
+  if (started) ctx.stroke();
+}
+
+function tickHeldPose(t, dt, hands, body, analysis3d) {
+  const cap = state.held;
+  if (state.mineMode !== "held" || cap.phase !== "hold") return;
+  const visible = !!(body?.head || analysis3d?.frame?.ok);
+  const still = body?.bodyStill !== false;
+  const signature = poseSignatureFrom(analysis3d, hands, body);
+  const snap = cap.update(t, { visible, still, signature }, dt);
+  const ring = $("mine-hold-ring");
+  const lab = $("mine-hold-label");
+  const got = $("mine-got");
+  const pct = Math.round((snap.progress || 0) * 100);
+  if (ring) ring.style.strokeDashoffset = String(100 - pct);
+  if (lab) lab.textContent = pct + "%";
+  if (got) got.hidden = snap.phase !== "gotit";
+  if (snap.phase === "gotit") {
+    celebrateGotIt();
+    $("btn-mine-save").disabled = false;
+    $("mine-status").textContent = "Got it ✓ — name it and save to Beans.";
+  }
+}
+
+function renderBindings() {
+  const ul = $("bind-list");
+  if (!ul) return;
+  const posture = state.bindPosture || "standing";
+  const standing = bindingsFor(state.profile, "standing");
+  const resolved = bindingsFor(state.profile, posture);
+  const ids = Object.keys(standing);
+  ul.innerHTML = "";
+  for (const id of ids) {
+    const b = resolved[id] || standing[id];
+    const inherited = posture === "sitting" && !state.profile.mappings?.sitting?.[id];
+    const li = document.createElement("li");
+    const action = b.action || "";
+    const opts = BINDABLE_ACTIONS.map((a) => `<option value="${a}" ${a === action ? "selected" : ""}>${a === "key-combo" ? "key combo (log only)" : a}</option>`).join("");
+    const keys = formatKeyCombo(b.keys || (action === "key-combo" ? "Alt+Tab" : ""));
+    li.innerHTML = `<div class="name">${esc(b.label || id)}</div>
+      <select data-id="${esc(id)}" data-field="action">${opts}</select>
+      <input data-id="${esc(id)}" data-field="keys" value="${esc(keys)}" ${action === "key-combo" ? "" : "hidden"} placeholder="Ctrl+Alt+Delete">
+      <div class="meta${inherited ? " inherited" : ""}">${inherited ? "Using standing default — change to override for sitting." : (posture === "sitting" ? "Sitting override" : "Standing")}${action === "key-combo" ? " · logged only, not sent to the OS" : ""}</div>`;
+    ul.append(li);
+  }
+  ul.querySelectorAll("select, input").forEach((el) => {
+    el.addEventListener("change", () => {
+      const id = el.getAttribute("data-id");
+      const field = el.getAttribute("data-field");
+      const current = resolveBinding(state.profile, posture, id) || { id };
+      if (field === "action") {
+        const patch = { action: el.value };
+        if (el.value === "key-combo" && !current.keys) patch.keys = parseKeyCombo("Alt+Tab");
+        setBinding(state.profile, posture, id, patch);
+      } else if (field === "keys") {
+        setBinding(state.profile, posture, id, { action: "key-combo", keys: parseKeyCombo(el.value) });
+      }
+      persistProfile();
+      renderBindings();
+    });
+  });
+}
+
+function selectedMineCombo() {
+  const sel = $("mine-combo");
+  if (!sel) return [];
+  if (sel.value === "custom") return parseKeyCombo($("mine-combo-custom")?.value || "");
+  return parseKeyCombo(sel.value);
+}
+
+function syncMineActionUi() {
+  const isCombo = $("mine-action")?.value === "key-combo";
+  if ($("mine-combo-wrap")) $("mine-combo-wrap").hidden = !isCombo;
+  const custom = $("mine-combo")?.value === "custom";
+  if ($("mine-combo-custom")) $("mine-combo-custom").hidden = !custom;
+}
+
+function setMineMode(mode) {
+  state.mineMode = mode === "held" ? "held" : "motion";
+  const held = state.mineMode === "held";
+  if ($("btn-mine-rec")) $("btn-mine-rec").hidden = held;
+  if ($("btn-mine-hold")) $("btn-mine-hold").hidden = !held;
+  if ($("mine-hold-wrap")) $("mine-hold-wrap").hidden = !held;
+  document.querySelectorAll("#mine-mode-pills button").forEach((b) => b.classList.toggle("on", b.dataset.mode === state.mineMode));
+  if (held) $("mine-status").textContent = "Hold the pose in front of the camera, then tap Hold this pose.";
+  else $("mine-status").textContent = "No takes yet — record 3.";
 }
 
 function rememberRouted(entry) {
@@ -1183,11 +1476,23 @@ function updateDebug(hands, body, lock) {
   const home = state.lastRouted["smarthome-sim"] ? ` · home ${state.lastRouted["smarthome-sim"]}` : "";
   const log = state.lastRouted["dume-log"] ? ` · log ${state.lastRouted["dume-log"]}` : "";
   if (dummy || home || log) $("dbg-routed").textContent = (dummy + home + log).replace(/^ · /, "");
+  const a3 = state.analysis3d;
+  if ($("dbg-posture")) {
+    if (!a3?.posture || a3.posture.posture === "unknown") $("dbg-posture").textContent = "—";
+    else {
+      const p = a3.posture;
+      $("dbg-posture").textContent = `${p.posture}${p.partial ? " (partial)" : ""} ${(p.confidence * 100).toFixed(0)}%`;
+    }
+  }
+  if ($("dbg-3d")) {
+    if (!a3?.frame?.ok) $("dbg-3d").textContent = a3?.worldAvailable ? "world (no torso)" : "no world landmarks";
+    else $("dbg-3d").textContent = `${a3.posture?.mode || "full-3d"}${a3.spread?.mode ? " · " + a3.spread.mode : ""}`;
+  }
 }
 
 /* ---------- guided Beans mapping ---------- */
 
-function tickGuide(t, dt, hands, body) {
+function tickGuide(t, dt, hands, body, analysis3d) {
   const g = state.guide;
   if (g.phase === "idle" || g.phase === "complete") return;
   if (hands?.left?.wrist || hands?.right?.wrist) {
@@ -1197,11 +1502,42 @@ function tickGuide(t, dt, hands, body) {
       if (state.punchHist.length > 20) state.punchHist.shift();
     }
   }
-  const sample = guideSample(hands, body, state.punchHist, t);
+  const sample = guideSample(hands, body, state.punchHist, t, analysis3d || state.analysis3d);
   const snap = g.update(t, sample, dt);
-  if (snap.justGotIt) celebrateGotIt();
+  if (snap.justGotIt) {
+    celebrateGotIt();
+    const last = snap.results[snap.results.length - 1];
+    const step = (g.steps || []).find((s) => s.id === last?.id);
+    if (last?.ok && step) captureGuideCalib(step);
+  }
   state.guideSnap = snap;
   renderGuide(snap);
+}
+
+function captureGuideCalib(step) {
+  const a = state.analysis3d;
+  if (!a) return;
+  const postureName = step.calib || a.posture?.posture;
+  if (!postureName || postureName === "unknown") return;
+  const sample = capturePostureCalibration(state.poseWorld, state.poseLm, a.frame, { ...a.posture, posture: postureName }, a.spread);
+  state.profile.postureCalib = mergePostureCalib(state.profile.postureCalib, sample);
+  persistProfile();
+  renderProfileCalib();
+}
+
+function renderProfileCalib() {
+  const el = $("profile-calib");
+  if (!el) return;
+  const c = state.profile.postureCalib || {};
+  const bits = [];
+  if (c.standing) bits.push("standing");
+  if (c.sitting) bits.push("sitting");
+  if (c.reclined) bits.push("reclined");
+  el.textContent = bits.length
+    ? `This device: ${bits.join(" + ")} calibrated (saved only on this device).`
+    : "This device: not yet calibrated (calibrations stay on this device).";
+  const pill = $("device-pill");
+  if (pill) pill.textContent = "This device";
 }
 
 function celebrateGotIt() {
@@ -1248,12 +1584,14 @@ function renderGuide(snap) {
   }
   if (snap.phase === "complete") {
     title.textContent = "Mapping complete";
-    hint.textContent = "Beans’ default poses are saved on this phone.";
+    hint.textContent = "Beans’ default poses are saved on this device.";
     start.textContent = "Map again";
     $("guide-summary").hidden = false;
-    const sum = summariseGuide(snap.results);
+    const sum = summariseGuide(snap.results, state.guide.steps || LIVE_GUIDE_STEPS);
     state.profile.calibrated = sum.ok > 0;
     state.profile.calibration = sum;
+    persistProfile();
+    renderProfileCalib();
     $("guide-summary").innerHTML = snap.results.map((r) => `<li class="${r.ok ? "ok" : ""}">${esc(r.title)} — ${r.ok ? "Got it" : (r.skipped ? "Skipped" : "Not captured")}</li>`).join("");
     drawGuideArt(null);
     return;
@@ -1289,6 +1627,8 @@ function drawGuideArt(icon) {
     zoom: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="16" r="8"/><path d="M50 24v22"/><path d="M16 40h68"/><path d="M16 40l-6 8M16 40l-6-8"/><path d="M84 40l6 8M84 40l6-8"/><path d="M44 46v22M56 46v22"/></svg>',
     scroll: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="22" r="8"/><path d="M50 30v18"/><path d="M50 34l-4-18H36"/><path d="M50 36l6 28 10 2"/><path d="M44 46v24M56 46l6 24"/></svg>',
     punch: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="40" cy="18" r="8"/><path d="M40 26v24"/><path d="M40 36l22-2"/><circle cx="72" cy="34" r="8"/><path stroke="#5ff0c8" d="M82 34h12M88 28l8 6-8 6"/></svg>',
+    stand: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="14" r="8"/><path d="M50 22v28"/><path d="M34 36l16-2 16 2"/><path d="M40 50v28M60 50v28"/></svg>',
+    sit: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="38" cy="16" r="8"/><path d="M38 24v22"/><path d="M24 36l14-2 18 8"/><path d="M38 46h28"/><path d="M66 46v20"/><path d="M38 46l-8 22"/></svg>',
   };
   el.innerHTML = figures[icon] || '<svg viewBox="0 0 100 90" fill="none" stroke="#2ee6d0" stroke-width="3"><circle cx="50" cy="18" r="8"/><path d="M50 26v28M34 38l16-2 16 8M40 54v20M60 54v20"/></svg>';
 }
@@ -1359,7 +1699,8 @@ function renderMineList() {
   ul.innerHTML = list.length ? "" : "<li class='tiny'>No custom gestures saved in the Beans profile yet.</li>";
   for (const g of list) {
     const li = document.createElement("li");
-    li.innerHTML = `<div><div class="name">${esc(g.name)}</div><div class="meta">${esc(g.action)} · ${(g.takes || []).length} takes</div></div>`;
+    const combo = g.action === "key-combo" ? ` · ${esc(formatKeyCombo(g.keys || []))}` : "";
+    li.innerHTML = `<div><div class="name">${esc(g.name)}</div><div class="meta">${esc(g.action)}${combo} · ${esc(g.posture || "standing")} · ${g.kind === "held-pose" ? "held pose" : `${(g.takes || []).length} takes`}</div></div>`;
     const del = document.createElement("button");
     del.type = "button";
     del.className = "tinybtn";
@@ -1374,21 +1715,23 @@ function renderMineList() {
   }
 }
 
-const PROFILE_KEY = "b34n5.gestureTest.beansProfile.v1";
+const PROFILE_KEY = "b34n5.gestureTest.beansProfile.v2";
+const PROFILE_KEY_V1 = "b34n5.gestureTest.beansProfile.v1";
 function persistProfile() {
   saveJson(PROFILE_KEY, {
+    version: 2,
     customGestures: state.profile.customGestures,
     calibrated: state.profile.calibrated,
     calibration: state.profile.calibration,
+    postureCalib: state.profile.postureCalib,
+    mappings: state.profile.mappings,
     targetSelection: router.selectedIds(),
   });
 }
 function restoreProfile() {
-  const saved = loadJson(PROFILE_KEY, null);
+  const saved = loadJson(PROFILE_KEY, null) || loadJson(PROFILE_KEY_V1, null);
   if (!saved) return;
-  if (Array.isArray(saved.customGestures)) state.profile.customGestures = saved.customGestures;
-  if (saved.calibrated) state.profile.calibrated = true;
-  if (saved.calibration) state.profile.calibration = saved.calibration;
+  state.profile = normalizeProfile({ ...state.profile, ...saved });
   if (Array.isArray(saved.targetSelection)) router.applySelection(saved.targetSelection);
 }
 
@@ -1398,7 +1741,12 @@ function wire() {
   renderTargets();
   renderGuide(state.guide.snapshot(0));
   renderMineList();
+  renderBindings();
+  renderProfileCalib();
+  setMineMode("motion");
+  syncMineActionUi();
   drawGuideArt(null);
+  if ($("live-3d-label")) $("live-3d-label").textContent = "none (inactive)";
 
   renderHome();
   renderDummy();
@@ -1479,7 +1827,7 @@ function wire() {
     const name = $("set-name").value.trim() || "Untitled set";
     saveMappingSet(createMappingSet(name, router));
     renderSets();
-    $("export-status").textContent = `Saved mapping set “${name}” on this phone.`;
+    $("export-status").textContent = `Saved mapping set “${name}” on this device.`;
   });
   $("btn-set-export").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify({ tool: "MC² by B34N5", device: "DUM-E=MC²", sets: listMappingSets(), current: router.exportSelection() }, null, 2)], { type: "application/json" });
@@ -1502,7 +1850,7 @@ function wire() {
   });
   $("btn-save-local").addEventListener("click", () => {
     saveJson(STORAGE_KEYS.results, collectResults());
-    $("export-status").textContent = "Saved on this phone (localStorage only).";
+    $("export-status").textContent = "Saved on this device (localStorage only).";
   });
   $("btn-post").addEventListener("click", async () => {
     const url = $("report-url").value.trim();
@@ -1537,6 +1885,26 @@ function wire() {
     setSysBadge();
     updateDebug({ left: state.left, right: state.right, list: [] }, state.body, currentLock());
   });
+  $("bind-posture-pills")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-posture]");
+    if (!btn) return;
+    state.bindPosture = btn.dataset.posture;
+    $("bind-posture-pills").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+    renderBindings();
+  });
+  $("mine-mode-pills")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-mode]");
+    if (!btn) return;
+    setMineMode(btn.dataset.mode);
+  });
+  $("mine-action")?.addEventListener("change", syncMineActionUi);
+  $("mine-combo")?.addEventListener("change", syncMineActionUi);
+  $("btn-mine-hold")?.addEventListener("click", () => {
+    state.held.start(performance.now());
+    $("btn-mine-save").disabled = true;
+    if ($("mine-got")) $("mine-got").hidden = true;
+    $("mine-status").textContent = "Hold this pose… the ring fills only while it is steady.";
+  });
   $("btn-guide-start").addEventListener("click", () => {
     const snap = state.guide.start(performance.now());
     state.guideSnap = snap;
@@ -1563,24 +1931,66 @@ function wire() {
     $("mine-status").textContent = "Trying… do the move in front of the camera.";
   });
   $("btn-mine-save").addEventListener("click", () => {
-    const rec = state.recorder;
-    rec.name = $("mine-name").value.trim() || rec.name;
-    rec.action = $("mine-action").value;
-    const g = rec.toGesture();
+    const name = $("mine-name").value.trim();
+    const action = $("mine-action").value;
+    const posture = $("mine-posture")?.value || "standing";
+    const keys = action === "key-combo" ? selectedMineCombo() : null;
+    let g;
+    if (state.mineMode === "held") {
+      if (state.held.phase !== "gotit" || !state.held.signature) {
+        $("mine-status").textContent = "Hold the pose until you get Got it, then save.";
+        return;
+      }
+      const hit = collisionCheck({
+        signature: state.held.signature,
+        action,
+        posture,
+        profile: state.profile,
+        name: name || "Untitled pose",
+        scoreFn: signatureScore,
+      });
+      if (!hit.ok) {
+        $("mine-status").textContent = "Not saved — " + hit.reason + ".";
+        return;
+      }
+      g = heldPoseToGesture({ name: name || "Untitled pose", action, keys, posture, signature: state.held.signature });
+    } else {
+      const rec = state.recorder;
+      rec.name = name || rec.name;
+      rec.action = action;
+      g = rec.toGesture();
+      g.posture = posture;
+      g.kind = "motion";
+      if (keys) g.keys = keys;
+      const hit = collisionCheck({
+        signature: { hands: {}, points: {} },
+        action,
+        posture,
+        profile: state.profile,
+        name: g.name,
+        scoreFn: signatureScore,
+      });
+      if (!hit.ok) {
+        $("mine-status").textContent = "Not saved — " + hit.reason + ".";
+        return;
+      }
+    }
     state.profile.customGestures.unshift(g);
     persistProfile();
     renderMineList();
-    $("mine-status").textContent = `Saved “${g.name}” to the Beans profile.`;
+    $("mine-status").textContent = `Saved “${g.name}” to the Beans profile (${g.posture || "standing"}).`;
   });
   $("btn-mine-reset").addEventListener("click", () => {
     state.recorder.resetTakes();
+    state.held.reset();
     $("btn-mine-save").disabled = true;
     $("btn-mine-try").disabled = true;
     $("mine-score-wrap").hidden = true;
-    $("mine-status").textContent = "No takes yet — record 3.";
+    if ($("mine-got")) $("mine-got").hidden = true;
+    $("mine-status").textContent = state.mineMode === "held" ? "Hold the pose in front of the camera, then tap Hold this pose." : "No takes yet — record 3.";
   });
   $("btn-mine-export").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify({ tool: "MC² by B34N5", profile: "Beans", gestures: state.profile.customGestures }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ tool: "MC² by B34N5", profile: "Beans", version: 2, mappings: state.profile.mappings, postureCalib: state.profile.postureCalib, gestures: state.profile.customGestures }, null, 2)], { type: "application/json" });
     downloadBlob(blob, "mc2-beans-gestures.json");
   });
   $("mine-import").addEventListener("change", async (ev) => {
@@ -1590,8 +2000,13 @@ function wire() {
     try {
       const data = JSON.parse(await file.text());
       const list = data.gestures || data.customGestures || [];
+      if (data.mappings || data.postureCalib) {
+        state.profile = normalizeProfile({ ...state.profile, mappings: data.mappings || state.profile.mappings, postureCalib: data.postureCalib || state.profile.postureCalib, customGestures: state.profile.customGestures });
+        renderBindings();
+        renderProfileCalib();
+      }
       for (const g of list) {
-        if (g && g.name && g.takes) state.profile.customGestures.unshift(g);
+        if (g && g.name && (g.takes || g.signature)) state.profile.customGestures.unshift(g);
       }
       persistProfile();
       renderMineList();
@@ -1599,6 +2014,16 @@ function wire() {
     } catch (err) {
       $("mine-status").textContent = "Import failed: " + (err.message || err);
     }
+  });
+  window.addEventListener("resize", () => {
+    resizeOverlay();
+    if (state.analysis3d) drawLiveStick(state.analysis3d, { left: state.left, right: state.right });
+  });
+  window.addEventListener("orientationchange", () => {
+    setTimeout(() => {
+      resizeOverlay();
+      if (state.analysis3d) drawLiveStick(state.analysis3d, { left: state.left, right: state.right });
+    }, 200);
   });
   router.connectActive().then(() => renderTargets());
 }

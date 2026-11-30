@@ -72,7 +72,7 @@ export function createDummyTarget(hooks = {}) {
     supportedActions: [
       "cursor-move", "hover", "drag-start", "drag-move", "drag-end",
       "left-click", "right-click", "scroll", "zoom",
-      "system-on", "system-off", "panic-off",
+      "system-on", "system-off", "panic-off", "key-combo",
     ],
     extra: { state, hooks },
     async connect() {
@@ -128,6 +128,22 @@ export function createDummyTarget(hooks = {}) {
             s.dragging = false;
           }
           break;
+        case "key-combo": {
+          const keys = Array.isArray(params.keys) ? params.keys : [];
+          const label = keys.join("+") || "key-combo";
+          s.lastCommand = {
+            t: params.t || Date.now(),
+            action: "key-combo",
+            type: "command",
+            keys,
+            label,
+            delivered: false,
+            reason: params.reason || "A browser cannot press OS keys. This pass only logs a command event. A future PC/Pi receiver is deferred.",
+            blocked: params.blocked || null,
+          };
+          s.flashes.push({ kind: "command", t: s.lastCommand.t, label });
+          break;
+        }
         default:
           return { ok: false, reason: "not-supported", action };
       }
@@ -252,6 +268,14 @@ export function createDumeLogTarget(hooks = {}) {
     async send(action, params = {}) {
       if (this._status !== "connected") return { ok: false, reason: "disconnected" };
       const ev = { t: params.t || Date.now(), action, params: sanitizeParams(params) };
+      if (action === "key-combo") {
+        ev.type = "command";
+        ev.delivered = false;
+        ev.keys = ev.params.keys || params.keys || [];
+        ev.label = ev.params.label || ev.keys.join("+");
+        ev.reason = ev.params.reason || "A browser cannot press OS keys. This pass only logs a command event. A future PC/Pi receiver is deferred.";
+        ev.blocked = ev.params.blocked || null;
+      }
       state.events.push(ev);
       if (state.events.length > 400) state.events.splice(0, state.events.length - 400);
       hooks.onAction?.(action, params, state);
@@ -283,6 +307,7 @@ function sanitizeParams(params) {
   const out = {};
   for (const [k, v] of Object.entries(params || {})) {
     if (v == null || typeof v === "number" || typeof v === "string" || typeof v === "boolean") out[k] = v;
+    else if (Array.isArray(v) && v.every((x) => typeof x === "string" || typeof x === "number")) out[k] = v.slice(0, 8);
   }
   return out;
 }
