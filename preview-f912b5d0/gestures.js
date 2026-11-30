@@ -640,6 +640,7 @@ export const ACTIONS = [
   "system-on",
   "system-off",
   "panic-off",
+  "key-combo",
 ];
 
 
