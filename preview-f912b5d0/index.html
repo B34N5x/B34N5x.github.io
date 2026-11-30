@@ -58,12 +58,14 @@
       <p class="status" id="cam-status">Camera is off.</p>
       <label class="switch" id="test-mode-wrap">
         <input type="checkbox" id="chk-test-mode">
-        <span>Skip toggle (test mode) — map gestures now, without the two-fist ON</span>
+        <span>Skip toggle (manual test mode only). Sitting, leaning or moving will not turn controls on. Activation is only the both-fists, then open, twice gesture — unless you tick this box.</span>
       </label>
       <div class="debug-strip" id="debug-strip" aria-live="polite">
         <div><span class="k">Hands</span> <span id="dbg-hands">0</span></div>
         <div><span class="k">Gesture</span> <span id="dbg-gesture">—</span></div>
         <div><span class="k">Toggle</span> <span id="dbg-toggle">OFF</span></div>
+        <div class="wide"><span class="k">Cursor</span> <span id="dbg-cursor">—</span></div>
+        <div class="wide"><span class="k">Active gesture</span> <span id="dbg-active">none (passive while OFF)</span></div>
         <div class="wide"><span class="k">Last routed</span> <span id="dbg-routed">none yet</span></div>
       </div>
     </section>

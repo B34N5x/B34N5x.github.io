@@ -39,6 +39,15 @@ import {
 } from "./recorder.js";
 
 import {
+  ControlSession,
+  pickCursorPoint,
+  distanceGain,
+  detectChannels,
+  pickObserved,
+  FEEL,
+} from "./control.js";
+
+import {
   defaultTargetCatalog,
   ActionRouter,
   STORAGE_KEYS,
@@ -114,6 +123,9 @@ const state = {
   recorder: new GestureRecorder(),
   replayRaf: 0,
   deviceOnline: false,
+  control: new ControlSession(),
+  cursorSource: null,
+  cursorGain: 1,
   video: {
     playing: false,
     paused: false,
@@ -458,10 +470,12 @@ async function loop(ts) {
   if (!beforeEnabled && state.toggle.enabled) {
     mark("on", "pass", 0.9, "double fist-open");
     router.systemOn = true;
+    state.control.setEnabled({ systemOn: true });
     await router.route("system-on", { t: ts });
   }
   if (beforeEnabled && !state.toggle.enabled) {
     mark("off", "pass", 0.9, "single fist-open / panic");
+    state.control.setEnabled({ systemOn: false });
     await router.panic(ts);
   }
   setSysBadge();
@@ -534,12 +548,13 @@ function handleToggleEvents(events, t, lock, near) {
 }
 
 async function runMappings(t, hands, body) {
+  // Belt and suspenders: never route while the system is OFF.
+  // Test mode is a manual checkbox only — posture / re-acquire cannot enable this.
+  if (!state.control.enabled) return;
+
   const pointing = onePointing(hands);
   const onePalm = oneOpenPalm(hands);
   const punchHand = fistsForPunch(hands);
-  const cursor = cursorSource(hands, body);
-
-  // punch history
   const fist = punchHand;
   if (fist?.wrist) {
     state.punchHist.push({ t, fist: true, wrist: fist.wrist, palmSize: fist.palmSize || 0 });
@@ -548,78 +563,104 @@ async function runMappings(t, hands, body) {
     state.punchHist = [];
   }
   const punch = detectPunch(state.punchHist, t);
-  if (punch.punch && t - state.lastPunchAt > 500) {
-    state.lastPunchAt = t;
-    await router.route("right-click", { t, confidence: punch.confidence });
-    mark("punch", "pass", punch.confidence, "punch detected");
-    maybeHit("right");
-  }
-
-  if (cursor?.tip) {
-    const raw = mapPoint(cursor.tip);
-    const sm = state.smoother.push(raw);
-    if (sm) {
-      state.cursor = sm;
-      placeCursor(sm);
-      if (state.pointSince == null) state.pointSince = t;
-      const held = t - state.pointSince >= CONFIG.pointHoldMs;
-      const moved = state.lastPoint ? Math.hypot(sm.x - state.lastPoint.x, sm.y - state.lastPoint.y) > 0.02 : false;
-      if (held && !state.hoverOn) {
-        state.hoverOn = true;
-        await router.route("hover", { t, active: true, x: sm.x, y: sm.y });
-        mark("hover", "pass", (pointing || cursor).confidence, "point held");
-      }
-      if (held && moved && !state.dragging) {
-        state.dragging = true;
-        await router.route("drag-start", { t, x: sm.x, y: sm.y });
-        mark("drag", "pass", (pointing || cursor).confidence, "held point moved");
-      }
-      if (state.dragging) {
-        await router.route("drag-move", { t, x: sm.x, y: sm.y, ...localParams(sm) });
-      } else {
-        await router.route("cursor-move", { t, x: sm.x, y: sm.y, confidence: (pointing || cursor).confidence, ...localParams(sm) });
-      }
-      if (cursor.mode === "point") mark("point", "pass", cursor.confidence, "smoothed cursor");
-      state.lastPoint = sm;
-    }
-    $("cursor").hidden = false;
-  } else {
-    $("cursor").hidden = true;
-    if (state.dragging) {
-      await router.route("drag-end", { t, x: state.cursor.x, y: state.cursor.y });
-    }
-    if (state.hoverOn) await router.route("hover", { t, active: false });
-    state.pointSince = null;
-    state.dragging = false;
-    state.hoverOn = false;
-    state.smoother.reset();
-  }
-
-  if (onePalm && t - state.lastClickAt > 450) {
-    state.lastClickAt = t;
-    await router.route("left-click", { t, confidence: onePalm.confidence, x: state.cursor.x, y: state.cursor.y, ...localParams(state.cursor) });
-    mark("palm", "pass", onePalm.confidence, "open palm");
-    maybeHit("left");
-  }
-
   const spread = detectArmSpread(body);
-  if (spread.mode === "scroll" && t - state.lastScrollAt > 80) {
-    state.lastScrollAt = t;
-    await router.route("scroll", { t, delta: spread.scrollDelta, confidence: spread.confidence });
-    mark("scroll", "pass", spread.confidence, "vertical arm spread");
+  const detected = detectChannels({ pointing, onePalm, punch: punch.punch, spread });
+  const observed = pickObserved(detected, state.control.arbiter.active);
+  const cursorHand = pointing || (observed === "point" || state.control.arbiter.active === "point" ? (hands.left || hands.right) : null);
+  const pick = observed === "point" || state.control.arbiter.active === "point" ? pickCursorPoint(cursorHand, body) : null;
+  const gain = pick ? distanceGain(pick.palmSize) : 1;
+  const hoverHeld = state.pointSince != null && t - state.pointSince >= CONFIG.pointHoldMs;
+  const last = state.lastPoint;
+  // Movement is decided after the cursor updates; first pass hoverHeld only.
+
+  const result = state.control.step(t, { observed, pick, gain, hoverHeld: false, hoverMoved: false });
+  state.cursorSource = pick?.source || result.pick?.source || null;
+  state.cursorGain = gain;
+
+  for (const ev of result.arbiter.events) {
+    if ((ev.type === "start" || ev.type === "switch") && ev.id === "point") {
+      state.pointSince = t;
+      state.dragging = false;
+      state.hoverOn = false;
+    }
+    if (ev.type === "reacquire" && ev.id === "point") {
+      // Keep hover/drag and the last screen position; no jump, no re-confirm.
+    }
+    if (ev.type === "end" && ev.id === "point") {
+      if (state.dragging) await router.route("drag-end", { t, x: state.cursor.x, y: state.cursor.y });
+      if (state.hoverOn) await router.route("hover", { t, active: false });
+      state.pointSince = null;
+      state.dragging = false;
+      state.hoverOn = false;
+    }
   }
-  if (spread.mode === "zoom" && t - state.lastZoomAt > 80) {
-    state.lastZoomAt = t;
-    const prev = state.lastZoomSpan ?? spread.span;
-    const delta = spread.span - prev;
-    state.lastZoomSpan = spread.span;
-    const factor = 1 + delta * 0.15;
-    await router.route("zoom", { t, delta, factor, span: spread.span, confidence: spread.confidence });
-    mark("zoom", "pass", spread.confidence, "horizontal arm spread");
-  } else if (spread.mode !== "zoom") {
-    state.lastZoomSpan = null;
+
+  for (const act of result.actions) {
+    if (act.type === "left-click") {
+      if (t - state.lastClickAt > 450) {
+        state.lastClickAt = t;
+        await router.route("left-click", { t, x: state.cursor.x, y: state.cursor.y, ...localParams(state.cursor) });
+        mark("palm", "pass", onePalm?.confidence || 0.6, "open palm");
+        maybeHit("left");
+      }
+    } else if (act.type === "right-click") {
+      if (t - state.lastPunchAt > 500) {
+        state.lastPunchAt = t;
+        await router.route("right-click", { t, confidence: punch.confidence });
+        mark("punch", "pass", punch.confidence, "punch detected");
+        maybeHit("right");
+      }
+    } else if (act.type === "scroll") {
+      if (t - state.lastScrollAt > 80) {
+        state.lastScrollAt = t;
+        await router.route("scroll", { t, delta: spread.scrollDelta, confidence: spread.confidence });
+        mark("scroll", "pass", spread.confidence, "vertical arm spread");
+      }
+    } else if (act.type === "zoom") {
+      if (t - state.lastZoomAt > 80) {
+        state.lastZoomAt = t;
+        const prev = state.lastZoomSpan ?? spread.span;
+        const delta = spread.span - prev;
+        state.lastZoomSpan = spread.span;
+        await router.route("zoom", { t, delta, factor: 1 + delta * 0.15, span: spread.span, confidence: spread.confidence });
+        mark("zoom", "pass", spread.confidence, "horizontal arm spread");
+      }
+    } else if (act.type === "cursor-move" || act.type === "cursor-engage" || act.type === "cursor-reacquire") {
+      if (act.x != null) {
+        state.cursor = { x: act.x, y: act.y };
+        placeCursor(state.cursor);
+        $("cursor").hidden = false;
+        const moved = last ? Math.hypot(act.x - last.x, act.y - last.y) > FEEL.hoverMovePx : false;
+        const held = state.pointSince != null && t - state.pointSince >= CONFIG.pointHoldMs;
+        if (held && !state.hoverOn) {
+          state.hoverOn = true;
+          await router.route("hover", { t, active: true, x: act.x, y: act.y, source: act.source });
+          mark("hover", "pass", pick?.confidence || 0.6, "point held");
+        }
+        if (held && moved && !state.dragging) {
+          state.dragging = true;
+          await router.route("drag-start", { t, x: act.x, y: act.y, source: act.source });
+          mark("drag", "pass", pick?.confidence || 0.6, "held point moved");
+        }
+        if (state.dragging) {
+          await router.route("drag-move", { t, x: act.x, y: act.y, source: act.source, ...localParams(state.cursor) });
+        } else if (act.type === "cursor-move") {
+          await router.route("cursor-move", { t, x: act.x, y: act.y, source: act.source, gain, ...localParams(state.cursor) });
+        }
+        if (pick?.source === "fingertip" || pointing) mark("point", "pass", pick?.confidence || 0.6, "cursor " + (act.source || pick?.source || ""));
+        state.lastPoint = { x: act.x, y: act.y };
+      }
+    }
   }
+  if (spread.mode !== "zoom") state.lastZoomSpan = null;
+  if (!result.arbiter.active || result.arbiter.active !== "point") {
+    if (!$("cursor").hidden && result.arbiter.memory?.id !== "point") {
+      // keep the last on-screen position visible during the 2s re-acquire window
+    }
+  }
+  if (result.arbiter.active === "point") $("cursor").hidden = false;
 }
+
 
 function onePointing(hands) {
   const pts = [hands.left, hands.right].filter((h) => h && h.pose === "point");
@@ -1014,6 +1055,9 @@ function collectResults() {
     tool: "MC² by B34N5",
     device: "DUM-E=MC²",
     deviceOnline: false,
+  control: new ControlSession(),
+  cursorSource: null,
+  cursorGain: 1,
     preview: "preview-f912b5d0",
     version: "v2-preview",
     at: new Date().toISOString(),
@@ -1119,7 +1163,21 @@ function updateDebug(hands, body, lock) {
   if (!bits.length) bits.push(body?.leftHand || body?.rightHand ? "body tracked, no hand pose yet" : "none");
   $("dbg-gesture").textContent = bits.join(" · ");
   const on = mappingsEnabled();
-  $("dbg-toggle").textContent = state.testMode ? "TEST MODE (skip toggle)" : (state.toggle.enabled ? "ON" : "OFF") + (lock?.locked ? " · LOCK" : "") + (state.toggle.fistReady ? " · fist ready" : "");
+  $("dbg-toggle").textContent = state.testMode ? "TEST MODE (manual)" : (state.toggle.enabled ? "ON" : "OFF") + (lock?.locked ? " · LOCK" : "") + (state.toggle.fistReady ? " · fist ready" : "");
+  const src = state.cursorSource;
+  const g = state.cursorGain;
+  if ($("dbg-cursor")) {
+    $("dbg-cursor").textContent = src ? `${src}${g ? ` · gain ${g.toFixed(1)}×` : ""}` : (mappingsEnabled() ? "no track point" : "passive (OFF)");
+  }
+  if ($("dbg-active")) {
+    const act = state.control?.arbiter?.active;
+    const pend = state.control?.arbiter?.pending;
+    const mem = state.control?.arbiter?.memory;
+    if (!mappingsEnabled()) $("dbg-active").textContent = "none (passive while OFF)";
+    else if (act) $("dbg-active").textContent = act + (mem ? " (re-acquire window)" : "");
+    else if (pend) $("dbg-active").textContent = `pending ${pend.id} (${Math.max(0, FEEL.confirmMs - 0)}ms confirm)`;
+    else $("dbg-active").textContent = "none";
+  }
   $("dbg-routed").textContent = state.lastRoutedSummary || "none yet";
   const dummy = state.lastRouted.dummy ? `dummy ${state.lastRouted.dummy}` : "";
   const home = state.lastRouted["smarthome-sim"] ? ` · home ${state.lastRouted["smarthome-sim"]}` : "";
@@ -1362,6 +1420,7 @@ function wire() {
   $("btn-panic").addEventListener("click", async () => {
     const t = performance.now();
     state.toggle.panic(t);
+    state.control.setEnabled({ systemOn: false });
     await router.panic(t);
     setSysBadge();
     mark("off", "pass", 1, "All targets off (panic)");
@@ -1466,12 +1525,14 @@ function wire() {
 
   $("chk-test-mode").addEventListener("change", () => {
     state.testMode = $("chk-test-mode").checked;
+    state.control.setEnabled({ testMode: state.testMode, systemOn: state.toggle.enabled });
     if (state.testMode) {
       router.systemOn = true;
-      $("cam-status").textContent = "Test mode on — mappings run now, no two-fist toggle needed. Watch the DUM-E=MC² test screen.";
+      $("cam-status").textContent = "Manual test mode on — mappings run without the fist toggle. This is an override, not automatic. Watch the DUM-E=MC² test screen.";
     } else if (!state.toggle.enabled) {
       router.systemOn = false;
       $("cursor").hidden = true;
+      $("cam-status").textContent = "Test mode off. Controls stay passive until the both-fists, then open, twice gesture.";
     }
     setSysBadge();
     updateDebug({ left: state.left, right: state.right, list: [] }, state.body, currentLock());
