@@ -1,4 +1,4 @@
-/* MC² by B34N5 — Beans profile and guided mapping. © B34N5 2026 */
+/* MC² by B34N5 — profiles and guided mapping. © B34N5 2026 */
 
 import { CONFIG, detectArmSpread, detectPunch } from "./gestures.js";
 
@@ -14,18 +14,27 @@ export const DEFAULT_BINDINGS = [
   { id: "pause", action: "pause", label: "Point + palm on Pause" },
 ];
 
-export const PROFILE_VERSION = 2;
+export const PROFILE_VERSION = 3;
 
 export function defaultStandingMap() {
   return Object.fromEntries(DEFAULT_BINDINGS.map((b) => [b.id, { ...b }]));
 }
 
+export const PROFILE_COLORS = ["#3df58f", "#5b8cff", "#f3c56b", "#ff7a7a", "#c77dff", "#2ee6d0"];
+
+export function nextProfileColor(existing = []) {
+  const used = new Set((existing || []).map((p) => p.color));
+  return PROFILE_COLORS.find((c) => !used.has(c)) || PROFILE_COLORS[(existing.length) % PROFILE_COLORS.length];
+}
+
 export function createBeansProfile() {
   return {
     id: "beans",
-    name: "Beans",
+    name: "B34N5",
     role: "owner",
     version: PROFILE_VERSION,
+    color: PROFILE_COLORS[0],
+    hasControl: true,
     mappings: {
       standing: defaultStandingMap(),
       sitting: {},
@@ -36,7 +45,28 @@ export function createBeansProfile() {
     calibrated: false,
     calibration: null,
     postureCalib: { standing: null, sitting: null, reclined: null },
+    proportions: null,
   };
+}
+
+/** @deprecated alias — owner display name is B34N5; id stays beans. */
+export const createOwnerProfile = createBeansProfile;
+
+export function createNamedProfile(name, { color, existing = [] } = {}) {
+  const base = createBeansProfile();
+  base.id = `p-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e4).toString(36)}`;
+  base.name = String(name || "").trim() || "Untitled";
+  base.role = "member";
+  base.color = color || nextProfileColor(existing);
+  base.hasControl = true;
+  return base;
+}
+
+export function ensureOwnerDisplayName(profile) {
+  if (profile && profile.id === "beans" && (!profile.name || profile.name === "Beans")) {
+    profile.name = "B34N5";
+  }
+  return profile;
 }
 
 /** Sitting uses standing bindings until a sitting override is set. Reclined falls back to sitting, then standing. */
@@ -139,7 +169,48 @@ export function normalizeProfile(raw) {
   if (raw.calibration) base.calibration = raw.calibration;
   if (Array.isArray(raw.targetSelection)) base.targetSelection = raw.targetSelection;
   if (raw.thresholds) base.thresholds = { ...base.thresholds, ...raw.thresholds };
+  if (raw.color) base.color = raw.color;
+  if (typeof raw.hasControl === "boolean") base.hasControl = raw.hasControl;
+  if (raw.proportions) base.proportions = raw.proportions;
+  if (raw.id && raw.id !== "beans") base.id = raw.id;
+  if (raw.name) base.name = raw.name;
+  if (raw.role) base.role = raw.role;
+  ensureOwnerDisplayName(base);
   return base;
+}
+
+export const PROFILE_STORE_VERSION = 3;
+
+export function createProfileStore() {
+  const owner = createBeansProfile();
+  return { version: PROFILE_STORE_VERSION, profiles: [owner], selectedId: owner.id };
+}
+
+/** Migrate v1/v2 single-profile localStorage or a v3 store into a profile list. */
+export function normalizeProfileStore(raw, fallbackV2, fallbackV1) {
+  const store = createProfileStore();
+  const src = raw || (fallbackV2 ? { profiles: [fallbackV2], selectedId: fallbackV2.id || "beans" } : null)
+    || (fallbackV1 ? { profiles: [fallbackV1], selectedId: "beans" } : null);
+  if (!src) return store;
+  if (Array.isArray(src.profiles) && src.profiles.length) {
+    store.profiles = src.profiles.map((p) => normalizeProfile(p));
+  } else if (src.mappings || src.name || src.id) {
+    store.profiles = [normalizeProfile(src)];
+  }
+  if (!store.profiles.some((p) => p.id === "beans")) {
+    store.profiles.unshift(createBeansProfile());
+  } else {
+    const owner = store.profiles.find((p) => p.id === "beans");
+    ensureOwnerDisplayName(owner);
+  }
+  store.selectedId = src.selectedId && store.profiles.some((p) => p.id === src.selectedId)
+    ? src.selectedId
+    : "beans";
+  return store;
+}
+
+export function profileById(store, id) {
+  return (store?.profiles || []).find((p) => p.id === id) || null;
 }
 
 export function bindingToRoute(binding, extra = {}) {

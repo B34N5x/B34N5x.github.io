@@ -16,7 +16,18 @@ export const FEEL = {
   beta: 0.03,
   dCutoff: 1.0,
   hoverMovePx: 0.02,
+  // Pointer acceleration for relative (trackpad-style) cursor: slow = fine, fast = coarse.
+  accelSlow: 0.55,
+  accelFast: 2.4,
+  accelKnee: 0.8, // source units / second at which gain reaches accelFast
+  // Gentle magnetic snap, in CSS pixels of the stage.
+  snapRadiusPx: 24,
+  snapPull: 0.32,
+  snapReleasePxPerSec: 900,
 };
+
+/** Low-jitter, low-lag One Euro settings for the fingertip stream. */
+export const FINGERTIP_EURO = { minCutoff: 1.4, beta: 0.05, dCutoff: 1.0 };
 
 export const CONTINUOUS = new Set(["point", "scroll", "zoom"]);
 export const IMPULSE = new Set(["palm", "punch"]);
@@ -133,6 +144,113 @@ export class OneEuro2D {
   }
 }
 
+/** Slow moves stay precise; fast flicks cover more of the stage. */
+export function pointerAcceleration(speed, cfg = FEEL) {
+  const knee = cfg.accelKnee || 0.8;
+  const t = clamp((speed || 0) / knee, 0, 1);
+  const slow = cfg.accelSlow ?? 0.55;
+  const fast = cfg.accelFast ?? 2.4;
+  return slow + t * t * (fast - slow);
+}
+
+/**
+ * Ease the cursor toward a nearby target centre (~24px). Releases when the
+ * pointer is moving away quickly.
+ */
+export function snapToward(screen, targets, {
+  stageW = 360,
+  stageH = 480,
+  prev = null,
+  dtMs = 33,
+  radiusPx = FEEL.snapRadiusPx,
+  pull = FEEL.snapPull,
+  releasePxPerSec = FEEL.snapReleasePxPerSec,
+} = {}) {
+  if (!screen || !targets?.length) return { ...screen, snapped: false };
+  const px = screen.x * stageW;
+  const py = screen.y * stageH;
+  let best = null;
+  let bestD = Infinity;
+  for (const tgt of targets) {
+    if (tgt?.x == null || tgt?.y == null) continue;
+    const d = Math.hypot(px - tgt.x * stageW, py - tgt.y * stageH);
+    if (d < bestD) {
+      bestD = d;
+      best = tgt;
+    }
+  }
+  if (!best || bestD > radiusPx) return { x: screen.x, y: screen.y, snapped: false };
+  if (prev && dtMs > 0) {
+    const vel = Math.hypot((screen.x - prev.x) * stageW, (screen.y - prev.y) * stageH) / (dtMs / 1000);
+    const dPrev = Math.hypot(prev.x * stageW - best.x * stageW, prev.y * stageH - best.y * stageH);
+    if (vel >= releasePxPerSec && bestD > dPrev + 0.5) return { x: screen.x, y: screen.y, snapped: false, released: true };
+  }
+  const a = pull * (1 - bestD / radiusPx);
+  return {
+    x: clamp(screen.x + (best.x - screen.x) * a, 0, 1),
+    y: clamp(screen.y + (best.y - screen.y) * a, 0, 1),
+    snapped: true,
+    target: best.id || null,
+  };
+}
+
+/**
+ * Fingertip in a torso (or hand) frame, scaled by shoulder width.
+ * Deltas of this point drive the relative cursor. y is flipped so body-up is screen-up.
+ */
+export function torsoRelativeTip(point, frame, shoulderWidth) {
+  if (!point || !frame?.ok || !frame.axes) return null;
+  const d = {
+    x: point.x - (frame.origin?.x || 0),
+    y: point.y - (frame.origin?.y || 0),
+    z: (point.z || 0) - (frame.origin?.z || 0),
+  };
+  const rx = d.x * frame.axes.x.x + d.y * frame.axes.x.y + d.z * (frame.axes.x.z || 0);
+  const ry = d.x * frame.axes.y.x + d.y * frame.axes.y.y + d.z * (frame.axes.y.z || 0);
+  const s = shoulderWidth || frame.shoulderWidth || 0.36;
+  return { x: rx / s, y: -ry / s };
+}
+
+/** Image-space torso frame: origin mid-shoulder, x along the shoulders, y down the torso. */
+export function imageTorsoRelativeTip(tip, imageLm) {
+  if (!tip || !imageLm) return null;
+  const ls = imageLm[11], rs = imageLm[12];
+  if (!ls || !rs) return null;
+  const ox = (ls.x + rs.x) / 2;
+  const oy = (ls.y + rs.y) / 2;
+  let sx = rs.x - ls.x, sy = rs.y - ls.y;
+  const sw = Math.hypot(sx, sy) || 1e-6;
+  sx /= sw; sy /= sw;
+  let ux = -sy, uy = sx;
+  if (uy < 0) { ux = -ux; uy = -uy; }
+  const dx = tip.x - ox, dy = tip.y - oy;
+  return { x: (dx * sx + dy * sy) / sw, y: (dx * ux + dy * uy) / sw };
+}
+
+/** Palm/wrist-relative fingertip when no torso frame is available. */
+export function handRelativeTip(tip, hand) {
+  const wrist = hand?.wrist;
+  if (!tip || !wrist) return null;
+  const ref = hand.middleMcp || hand.palm || hand.indexMcp || null;
+  const vx = (ref?.x ?? tip.x) - wrist.x;
+  const vy = (ref?.y ?? tip.y) - wrist.y;
+  const sw = Math.hypot(vx, vy) || 1e-6;
+  const rx = vx / sw, ry = vy / sw;
+  const ux = -ry, uy = rx;
+  const dx = tip.x - wrist.x, dy = tip.y - wrist.y;
+  return { x: (dx * rx + dy * ry) / sw, y: (dx * ux + dy * uy) / sw };
+}
+
+export function relativeFingertip(pick, analysis3d, imageLm) {
+  if (!pick?.tip) return null;
+  const worldTip = pick.tipWorld || null;
+  if (worldTip && analysis3d?.frame?.ok) {
+    const rel = torsoRelativeTip(worldTip, analysis3d.frame, analysis3d.frame.shoulderWidth);
+    if (rel) return rel;
+  }
+  return imageTorsoRelativeTip(pick.tip, imageLm) || handRelativeTip(pick.tip, pick.hand);
+}
+
 /**
  * Relative / gain cursor. Screen position only changes by gained deltas of the
  * source, so re-anchoring never jumps, and distant (small) hands cover more.
@@ -149,6 +267,7 @@ export class RelativeCursor {
   /** Keep the current screen position; next source sample becomes the new origin. */
   reanchor() {
     this.lastSrc = null;
+    this.lastT = null;
     this.filter.reset();
     this.anchored = false;
   }
@@ -163,15 +282,32 @@ export class RelativeCursor {
     const sm = this.filter.filter(src, t);
     if (!this.lastSrc) {
       this.lastSrc = sm;
+      this.lastT = t;
       this.anchored = true;
       return { ...this.screen };
     }
-    const g = gain;
+    const te = Math.max(((t - (this.lastT ?? t)) / 1000) || 0.016, 1e-4);
+    const dx = sm.x - this.lastSrc.x;
+    const dy = sm.y - this.lastSrc.y;
+    const speed = Math.hypot(dx, dy) / te;
+    const g = gain * pointerAcceleration(speed, this.cfg);
     this.screen = {
-      x: clamp(this.screen.x + (sm.x - this.lastSrc.x) * g, 0, 1),
-      y: clamp(this.screen.y + (sm.y - this.lastSrc.y) * g, 0, 1),
+      x: clamp(this.screen.x + dx * g, 0, 1),
+      y: clamp(this.screen.y + dy * g, 0, 1),
     };
     this.lastSrc = sm;
+    this.lastT = t;
+    return { ...this.screen };
+  }
+
+  /** Absolute mode: smoothed source maps directly onto the stage, still clamped. */
+  updateAbsolute(src, t) {
+    if (!src) return { ...this.screen };
+    const sm = this.filter.filter(src, t);
+    this.screen = { x: clamp(sm.x, 0, 1), y: clamp(sm.y, 0, 1) };
+    this.lastSrc = sm;
+    this.lastT = t;
+    this.anchored = true;
     return { ...this.screen };
   }
 }
@@ -383,6 +519,14 @@ export class ControlSession {
     this.systemOn = false;
     this.testMode = false;
     this.cursorPick = null;
+    this.cursorMode = opts.cursorMode || "relative";
+    this._snapPrev = null;
+    this._snapT = 0;
+  }
+
+  setCursorMode(mode) {
+    this.cursorMode = mode === "absolute" ? "absolute" : "relative";
+    this.cursor.reanchor();
   }
 
   get enabled() {
@@ -406,7 +550,7 @@ export class ControlSession {
    * @returns {{ enabled, actions: Array, arbiter, cursor, pick }}
    * actions is always [] when disabled, even if the body is sitting, leaning, zoom-posed, etc.
    */
-  step(t, { observed, pick, gain, hoverHeld, hoverMoved } = {}) {
+  step(t, { observed, pick, gain, hoverHeld, hoverMoved, snapTargets, stageW, stageH } = {}) {
     if (!this.enabled) {
       return { enabled: false, actions: [], arbiter: this.arbiter.update(t, null), cursor: { ...this.cursor.screen }, pick: null };
     }
@@ -433,7 +577,21 @@ export class ControlSession {
     if (arb.active === "point" && pick?.tip) {
       this.cursorPick = pick;
       const g = gain != null ? gain : distanceGain(pick.palmSize);
-      const screen = this.cursor.update(pick.tip, t, g);
+      const src = pick.relativeTip || pick.tip;
+      let screen = this.cursorMode === "absolute"
+        ? this.cursor.updateAbsolute(pick.tip, t)
+        : this.cursor.update(src, t, g);
+      if (snapTargets) {
+        screen = snapToward(screen, snapTargets, {
+          stageW: stageW || 360,
+          stageH: stageH || 480,
+          prev: this._snapPrev,
+          dtMs: this._snapT ? t - this._snapT : 33,
+        });
+        this.cursor.screen = { x: screen.x, y: screen.y };
+      }
+      this._snapPrev = { x: screen.x, y: screen.y };
+      this._snapT = t;
       if (hoverHeld && hoverMoved) actions.push({ type: "drag-move", x: screen.x, y: screen.y, source: pick.source });
       else if (hoverHeld) actions.push({ type: "hover", active: true, x: screen.x, y: screen.y, source: pick.source });
       else actions.push({ type: "cursor-move", x: screen.x, y: screen.y, source: pick.source, gain: g });

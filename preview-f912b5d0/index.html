@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="camera-alert" id="camera-alert" hidden role="alert">
+    <p id="camera-alert-text">Camera off — motion and gesture controls are OFF. No camera connected.</p>
+    <button type="button" class="btn" id="btn-camera-retry">Retry</button>
+    <p class="tiny">Browsers often stop the camera when the screen turns off or this tab is hidden. Turn the screen back on, then retry.</p>
+  </div>
   <div class="rotate-hint" id="rotate-hint" hidden>
     <p>Prop this device up, 2–3 metres away, in portrait or landscape, so your whole body fits in the frame.</p>
   </div>
@@ -21,6 +26,7 @@
     <div class="brand">MC² <span>by B34N5</span></div>
     <span class="badge warn">PREVIEW</span>
     <span class="badge" id="sys-badge" data-on="0">GESTURES OFF</span>
+    <span class="control-badge" id="control-badge" hidden>Controlling: —</span>
     <span class="lock-dot" id="lock-dot" hidden title="Video safety lock">LOCK</span>
   </header>
 
@@ -53,7 +59,9 @@
           <p class="live-3d-label" id="live-3d-label">none (inactive)</p>
         </div>
       </div>
-      <p class="hint" id="cam-hint">Camera stays on this device. Video is never sent or saved.</p>
+      <p class="hint" id="cam-hint">Camera stays on this device and stays a wide full-body view (it never zooms). Video is never sent or saved.</p>
+      <p class="shared-line" id="shared-line" hidden>Shared control: 0 people</p>
+      <div class="toast" id="control-toast" hidden role="status"></div>
       <div class="row cam-row">
         <button type="button" class="btn" id="btn-camera">Start camera</button>
         <button type="button" class="btn ghost" id="btn-flip">Front / rear</button>
@@ -73,21 +81,60 @@
         <div class="wide"><span class="k">Last routed</span> <span id="dbg-routed">none yet</span></div>
         <div><span class="k">Posture</span> <span id="dbg-posture">—</span></div>
         <div><span class="k">3D</span> <span id="dbg-3d">—</span></div>
+        <div><span class="k">FPS</span> <span id="dbg-fps">—</span></div>
+        <div><span class="k">Saver</span> <span id="dbg-saver">off</span></div>
+        <div class="wide"><span class="k">People</span> <span id="dbg-people">—</span></div>
+        <div class="wide"><span class="k">Camera</span> <span id="dbg-res">—</span></div>
       </div>
+      <label class="field" id="cursor-mode-wrap">
+        <span>Cursor mode. Relative is trackpad-style (deltas × a slow-fine / fast-coarse gain, clutch-reanchored when the point pose drops). Absolute maps the fingertip onto the stage. Both clamp to the frame and can gently snap near a target.</span>
+        <select id="cursor-mode">
+          <option value="relative" selected>Relative (trackpad-style)</option>
+          <option value="absolute">Absolute</option>
+        </select>
+      </label>
+      <label class="field" id="camera-res-wrap">
+        <span>Camera resolution (chosen once when you Start camera, persisted on this device). Default is the lowest. Changing this requires Stop / Start — it is never switched mid-session.</span>
+        <select id="camera-res">
+          <option value="640x360" selected>640×360 (lowest)</option>
+          <option value="640x480">640×480</option>
+          <option value="960x540">960×540</option>
+        </select>
+      </label>
+      <label class="switch" id="saver-wrap">
+        <input type="checkbox" id="chk-saver">
+        <span>Battery saver — lower inference rate, hide the 3D view. Idle tracking stays at about 10 fps (pose only).</span>
+      </label>
+      <label class="switch" id="wakelock-wrap">
+        <input type="checkbox" id="chk-wakelock" checked>
+        <span>Keep the screen awake while the camera is running (Screen Wake Lock). If the screen still turns off or you leave this tab, the browser may stop the camera — you will get an alert to retry.</span>
+      </label>
+      <label class="switch" id="show3d-wrap">
+        <input type="checkbox" id="chk-show-3d">
+        <span>Show 3D view while controls are OFF (uses a little extra power). Hidden automatically in Battery saver.</span>
+      </label>
     </section>
 
     <section class="card" id="profile-panel" aria-labelledby="profile-h">
-      <h2 id="profile-h">Profile</h2>
-      <p class="dim">This preview uses one owner profile, <strong>Beans</strong>, pre-mapped with the default MC² controls. Extra profiles, body-proportion matching and optional face recognition are planned later.</p>
+      <h2 id="profile-h">Profiles</h2>
+      <p class="dim">Profiles are listed by name. The owner profile is <strong>B34N5</strong>. Recognition from body proportions is <strong>best-effort, not a security check</strong>. Unknown people are ignored and never route actions. Only profiles with <strong>Has control</strong> ticked can drive the shared cursor — after their own both-fists, then open twice, activation.</p>
       <div class="profile-row">
-        <div class="profile-chip on" id="profile-chip">Beans <span>owner</span></div>
         <span class="device-pill" id="device-pill">This device</span>
       </div>
+      <ul class="profile-list" id="profile-list"></ul>
       <p class="tiny mono" id="profile-calib">This device: not yet calibrated (calibrations stay on this device).</p>
+      <div class="row" style="margin-top:10px">
+        <label class="field" style="flex:1"><span>New profile name</span>
+          <input type="text" id="profile-new-name" maxlength="40" placeholder="Name">
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" id="btn-profile-create">Create and map</button>
+      </div>
     </section>
 
     <section class="card" id="bindings-panel" aria-labelledby="bindings-h">
-      <h2 id="bindings-h">Beans bindings</h2>
+      <h2 id="bindings-h">Bindings</h2>
       <p class="dim">Standing and sitting can use different actions for the same gesture. Sitting uses the standing map until you override it. A “Key combo” (for example Ctrl+Alt+Delete, Alt+Tab, Win+D) is logged as a command event only — a browser cannot press OS keys, and Windows blocks software from sending Ctrl+Alt+Delete. A future PC/Pi receiver is deferred.</p>
       <div class="pills" id="bind-posture-pills" role="group" aria-label="Binding posture">
         <button type="button" data-posture="standing" class="on">Standing</button>
@@ -97,8 +144,8 @@
     </section>
 
     <section class="card" id="guide-panel" aria-labelledby="guide-h">
-      <h2 id="guide-h">Map Beans’ gestures</h2>
-      <p class="dim">A short guided run first saves a standing and a sitting calibration, then teaches the camera each default pose. Hold the pose shown; the ring fills only while it can see it steadily. When it has enough, you’ll get a clear Got it — then relax, and the next pose starts on its own.</p>
+      <h2 id="guide-h">Map this profile’s gestures</h2>
+      <p class="dim">A short guided run first saves a standing and a sitting calibration (and captures body proportions for recognition), then teaches the camera each default pose. Hold the pose shown; the ring fills only while it can see it steadily. When it has enough, you’ll get a clear Got it — then relax, and the next pose starts on its own.</p>
       <div class="guide-stage" id="guide-stage">
         <div class="guide-art" id="guide-art" aria-hidden="true"></div>
         <div class="ring-wrap">
@@ -204,7 +251,7 @@
 
     <section class="card" id="mine-panel" aria-labelledby="mine-h">
       <h2 id="mine-h">My Gestures</h2>
-      <p class="dim">Record three takes of a move, or hold a pose until you get Got it, then name it and bind it to an action for standing or sitting. A new pose is rejected if it collides with the activation gesture (both fists, then open twice) or an existing binding. Saved into the Beans profile (v2) and included in set export/import.</p>
+      <p class="dim">Record three takes of a move, or hold a pose until you get Got it, then name it and bind it to an action for standing or sitting. A new pose is rejected if it collides with the activation gesture (both fists, then open twice) or an existing binding. Saved into the selected profile and included in set export/import.</p>
       <div class="pills" id="mine-mode-pills" role="group" aria-label="Record mode">
         <button type="button" data-mode="motion" class="on">Motion (3 takes)</button>
         <button type="button" data-mode="held">Held pose (Got it)</button>
@@ -256,7 +303,7 @@
         <button type="button" class="btn" id="btn-mine-rec">Record a take (1.5s)</button>
         <button type="button" class="btn" id="btn-mine-hold" hidden>Hold this pose</button>
         <button type="button" class="btn ghost" id="btn-mine-try" disabled>Try it</button>
-        <button type="button" class="btn ghost" id="btn-mine-save" disabled>Save to Beans</button>
+        <button type="button" class="btn ghost" id="btn-mine-save" disabled>Save to profile</button>
         <button type="button" class="btn ghost" id="btn-mine-reset">Reset takes</button>
       </div>
       <div class="score-bar" id="mine-score-wrap" hidden><span>Try-it score</span><i id="mine-score-bar"></i><em id="mine-score">0%</em></div>
@@ -290,6 +337,7 @@
         <button type="button" class="btn" id="btn-copy">Copy results</button>
         <button type="button" class="btn ghost" id="btn-download">Download JSON</button>
         <button type="button" class="btn ghost" id="btn-save-local">Save on this device</button>
+        <button type="button" class="btn ghost" id="btn-download-last">Download last session</button>
       </div>
       <label class="field">
         <span>Optional report URL (POST). Leave blank to skip. The URL must allow this page’s origin.</span>
@@ -303,6 +351,7 @@
 
   <footer>
     <p>Unlisted preview · not linked from b34n5.xyz · camera and pose data stay on this device.</p>
+    <p class="tiny">What’s new: relative (trackpad-style) cursor with acceleration and clutch re-anchor, fingertip One Euro smoothing, gentle 24px snap, camera resolution chosen once at Start (default 640×360, never mid-session), shared-cursor multi-person control, battery saver, offscreen hand-crop precision, camera-off alert.</p>
     <p>Tracking uses MediaPipe Tasks Vision © Google LLC, licensed under Apache-2.0.</p>
     <p>© B34N5 2026</p>
   </footer>
