@@ -221,6 +221,7 @@ const state = {
   wakeLockWanted: true,
   wakeLock: null,
   show3dOff: false,
+  hide3dOverlay: false,
   cameraDenied: false,
   cameraEnded: false,
   cameraUnplugged: false,
@@ -764,7 +765,7 @@ function hideLive3d() {
 
 function showLive3d() {
   const wrap = $("live-3d-wrap");
-  if (wrap) wrap.hidden = false;
+  if (wrap) wrap.hidden = !!state.hide3dOverlay;
 }
 
 function collectSnapTargets() {
@@ -2151,7 +2152,7 @@ function updateDebug(hands, body, lock) {
 
 function tickGuide(t, dt, hands, body, analysis3d) {
   const g = state.guide;
-  if (g.phase === "idle" || g.phase === "complete") return;
+  if (g.phase === "idle" || g.phase === "complete" || g.phase === "paused") return;
   if (hands?.left?.wrist || hands?.right?.wrist) {
     const fist = fistsForPunch(hands);
     if (fist?.wrist) {
@@ -2218,6 +2219,23 @@ function celebrateGotIt() {
   } catch {}
 }
 
+function shortGuideTitle(step) {
+  const t = step?.title || "";
+  return t.replace(/^Hold this pose:\s*/i, "").replace(/^Do this move:\s*/i, "") || t;
+}
+
+function setMoreOpen(open) {
+  const drawer = $("more-drawer");
+  const btn = $("btn-more");
+  if (!drawer) return;
+  drawer.hidden = !open;
+  document.body.classList.toggle("more-open", !!open);
+  if (btn) {
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.textContent = open ? "Close" : "More";
+  }
+}
+
 function renderGuide(snap) {
   if (!snap) return;
   const ring = $("guide-ring");
@@ -2225,26 +2243,45 @@ function renderGuide(snap) {
   const title = $("guide-title");
   const got = $("guide-got");
   const hint = $("guide-hint");
+  const next = $("guide-next");
+  const meta = $("guide-step-meta");
   const stage = $("guide-stage");
   const skip = $("btn-guide-skip");
   const start = $("btn-guide-start");
+  const pause = $("btn-guide-pause");
+  const redo = $("btn-guide-redo");
   const pct = Math.round((snap.progress || 0) * 100);
   if (ring) ring.style.strokeDashoffset = String(100 - pct);
   if (label) label.textContent = pct + "%";
-  stage.classList.toggle("gotit", snap.phase === "gotit");
-  got.hidden = snap.phase !== "gotit";
-  skip.disabled = snap.phase === "idle" || snap.phase === "complete";
+  if (stage) stage.classList.toggle("gotit", snap.phase === "gotit");
+  if (got) got.hidden = snap.phase !== "gotit";
+  const idleOrDone = snap.phase === "idle" || snap.phase === "complete";
+  if (skip) skip.disabled = idleOrDone;
+  if (redo) redo.disabled = idleOrDone;
+  if (pause) {
+    pause.disabled = idleOrDone;
+    pause.textContent = snap.phase === "paused" ? "Resume" : "Pause";
+  }
+  const total = snap.total || (state.guide.steps || LIVE_GUIDE_STEPS).length;
+  if (hint) hint.classList.toggle("is-warn", snap.phase === "hint");
+
   if (snap.phase === "idle") {
-    title.textContent = "Ready when you are";
-    hint.textContent = "";
-    start.textContent = "Start mapping";
-    drawGuideArt(null);
+    if (meta) meta.textContent = `${total} poses`;
+    if (title) title.textContent = "Ready when you are";
+    if (hint) hint.textContent = "Hold each pose until the ring fills. The next pose starts on its own.";
+    if (next) next.textContent = "First: " + shortGuideTitle(LIVE_GUIDE_STEPS[0]);
+    if (start) start.textContent = "Start mapping";
+    const sum = $("guide-summary");
+    if (sum) sum.hidden = true;
+    drawGuideArt(LIVE_GUIDE_STEPS[0]?.icon || null);
     return;
   }
   if (snap.phase === "complete") {
-    title.textContent = "Mapping complete";
-    hint.textContent = "B34N5 default poses are saved on this device.";
-    start.textContent = "Map again";
+    if (meta) meta.textContent = `${snap.results.filter((r) => r.ok).length} of ${total} mapped`;
+    if (title) title.textContent = "Mapping complete";
+    if (hint) hint.textContent = "Default poses are saved on this device.";
+    if (next) next.textContent = "";
+    if (start) start.textContent = "Map again";
     $("guide-summary").hidden = false;
     const sum = summariseGuide(snap.results, state.guide.steps || LIVE_GUIDE_STEPS);
     state.profile.calibrated = sum.ok > 0;
@@ -2257,20 +2294,28 @@ function renderGuide(snap) {
     return;
   }
   const step = snap.step;
-  start.textContent = "Restart";
+  const stepNo = (snap.index || 0) + 1;
+  if (meta) meta.textContent = `Step ${stepNo} of ${total}`;
+  if (start) start.textContent = "Restart";
   $("guide-summary").hidden = true;
+  if (next) {
+    next.textContent = snap.nextStep ? `Next: ${shortGuideTitle(snap.nextStep)}` : "Last pose";
+  }
   if (snap.phase === "relax") {
-    title.textContent = "Relax";
-    hint.textContent = "Next pose starts in a moment.";
+    if (title) title.textContent = "Relax";
+    if (hint) hint.textContent = snap.nextStep ? `Next: ${shortGuideTitle(snap.nextStep)} starts in a moment.` : "Wrapping up…";
   } else if (snap.phase === "gotit") {
-    title.textContent = step?.title || "Got it";
-    hint.textContent = "";
+    if (title) title.textContent = shortGuideTitle(step) || "Got it";
+    if (hint) hint.textContent = "";
+  } else if (snap.phase === "paused") {
+    if (title) title.textContent = shortGuideTitle(step) || "Paused";
+    if (hint) hint.textContent = "Paused — press Resume to keep holding this pose.";
   } else if (snap.phase === "hint") {
-    title.textContent = step?.title || "";
-    hint.textContent = "Can’t see that pose yet — move a little closer, or find better light. You don’t need to hold longer.";
+    if (title) title.textContent = shortGuideTitle(step) || "";
+    if (hint) hint.textContent = "Can’t see that pose yet — move a little closer, or find better light. You don’t need to hold longer.";
   } else {
-    title.textContent = step?.title || "";
-    hint.textContent = step?.hint || "";
+    if (title) title.textContent = shortGuideTitle(step) || "";
+    if (hint) hint.textContent = step?.hint || "";
   }
   drawGuideArt(step?.icon);
 }
@@ -2637,6 +2682,38 @@ function wire() {
     state.guideSnap = snap;
     renderGuide(snap);
   });
+  $("btn-guide-pause")?.addEventListener("click", () => {
+    const t = performance.now();
+    const snap = state.guide.phase === "paused" ? state.guide.resume(t) : state.guide.pause(t);
+    state.guideSnap = snap;
+    renderGuide(snap);
+  });
+  $("btn-guide-redo")?.addEventListener("click", () => {
+    const snap = state.guide.redo(performance.now());
+    state.guideSnap = snap;
+    renderGuide(snap);
+  });
+  const toggleMore = () => setMoreOpen($("more-drawer")?.hidden);
+  $("btn-more")?.addEventListener("click", toggleMore);
+  $("btn-more-close")?.addEventListener("click", () => setMoreOpen(false));
+  $("more-drawer")?.addEventListener("click", (e) => {
+    if (e.target === $("more-drawer")) setMoreOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("more-open")) setMoreOpen(false);
+  });
+  $("btn-toggle-3d")?.addEventListener("click", () => {
+    state.hide3dOverlay = !state.hide3dOverlay;
+    const btn = $("btn-toggle-3d");
+    if (!state.hide3dOverlay) {
+      state.show3dOff = true;
+      if ($("chk-show-3d")) $("chk-show-3d").checked = true;
+      showLive3d();
+    } else {
+      hideLive3d();
+    }
+    if (btn) btn.setAttribute("aria-pressed", state.hide3dOverlay ? "false" : "true");
+  });
   $("btn-mine-rec").addEventListener("click", () => {
     const rec = state.recorder;
     rec.name = $("mine-name").value.trim();
@@ -2800,8 +2877,10 @@ function wire() {
       await syncPoseCount();
       state.guide = new GuidedMapper(LIVE_GUIDE_STEPS);
       state.mappingDownloadDone = false;
-      state.guide.start(performance.now());
-      renderGuide(state.guide.snapshot(0));
+      const snap = state.guide.start(performance.now());
+      state.guideSnap = snap;
+      renderGuide(snap);
+      setMoreOpen(false);
       $("profile-new-name").value = "";
     });
   }
