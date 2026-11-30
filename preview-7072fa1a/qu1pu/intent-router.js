@@ -100,6 +100,16 @@
     return null;
   }
 
+  function shortSummary(intent) {
+    const s = String((intent && intent.summary) || "").trim();
+    if (s) return s;
+    const why = String((intent && intent.why) || "").trim();
+    if (!why) return "";
+    const parts = why.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 2);
+    const out = parts.join(" ");
+    return out.length > 220 ? out.slice(0, 217).replace(/\s+\S*$/, "") + "…" : out;
+  }
+
   function dealTextFrom(raw, extra) {
     let t = String(raw || "").trim();
     if (looksLikeSecret(t)) t = "[details hidden]";
@@ -165,7 +175,8 @@
       question: question,
       cta: { href: href, label: ctaLabel(intent) },
       dealText: dealText,
-      caveat: intent.caveat || null
+      caveat: intent.caveat || null,
+      summary: shortSummary(intent)
     };
   }
 
@@ -193,6 +204,7 @@
       id: intent.id,
       intent: intent.id,
       task: true,
+      question: view.question || null,
       clarify: !!view.question,
       fallback: !!opts.fallback,
       routeState: {
@@ -224,6 +236,7 @@
       id: "ambiguous",
       intent: "ambiguous",
       task: true,
+      question: question,
       clarify: true,
       ambiguous: true,
       routeState: {
@@ -399,6 +412,7 @@
     normalize: normalize,
     isTask: function (q) { return isTask(q, normalize(q)); },
     pathView: pathView,
-    hrefFor: hrefFor
+    hrefFor: hrefFor,
+    shortSummary: shortSummary
   };
 })();

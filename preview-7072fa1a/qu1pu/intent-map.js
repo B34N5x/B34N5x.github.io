@@ -65,6 +65,7 @@
       ctaLabel: "Draft this in the escrow assistant",
       flowPath: "escrow/",
       why: "On the XRP Ledger, an escrow can lock XRP until a FinishAfter time. After that time, EscrowFinish delivers the funds to the destination. This is a standard time-based escrow, not a separate “family” or “gift” ledger type.",
+      summary: "Locks XRP until a time you set. After that, the destination can claim it.",
       steps: [
         "Confirm who receives the funds — their classic address starting with r. That destination account must already exist on the ledger.",
         "Choose the amount of XRP to lock and the earliest time it can be claimed (FinishAfter).",
@@ -101,6 +102,7 @@
       ctaLabel: "Draft this in the escrow assistant",
       flowPath: "escrow/",
       why: "An XRPL escrow can also require a PREIMAGE-SHA-256 crypto-condition. EscrowCreate stores the Condition; EscrowFinish must supply the matching Fulfillment. Official docs only list this condition type. Keep the fulfillment secret — if it is lost and there is no usable expiry, the funds can stay locked.",
+      summary: "Locks XRP until a secret condition is fulfilled, using an official PREIMAGE-SHA-256 fulfillment.",
       steps: [
         "Confirm the destination classic address (it must already exist) and the amount to lock.",
         "Decide whether the funds also wait for a FinishAfter time, or only for the condition.",
@@ -128,6 +130,7 @@
       ctaLabel: "Open the escrow assistant to review Finish",
       flowPath: "escrow/?tab=finish&step=7",
       why: "EscrowFinish delivers escrowed funds to the destination after FinishAfter has passed and any condition is fulfilled. Any account may submit it. Conditional finishes may cost a higher network fee. I don’t suggest when to finish one.",
+      summary: "Releases an existing escrow to the destination once its time or condition is met.",
       steps: [
         "Look up the escrow with the sender’s address or the EscrowCreate hash, and note the Owner and OfferSequence.",
         "Confirm FinishAfter has passed and that you have the fulfillment if a condition was set.",
@@ -151,6 +154,7 @@
       ctaLabel: "Open the escrow assistant to review Cancel",
       flowPath: "escrow/?tab=cancel&step=7",
       why: "EscrowCancel returns funds to the sender after CancelAfter. It cannot succeed before that time, and it fails if the escrow had no CancelAfter. Any account may submit it.",
+      summary: "Returns an expired escrow to the sender, if a CancelAfter time was set.",
       steps: [
         "Look up the escrow and confirm it has a CancelAfter time that has already passed.",
         "Note the Owner and OfferSequence from the escrow object.",
@@ -174,6 +178,7 @@
       ctaLabel: "Open the escrow assistant",
       flowPath: "escrow/",
       why: "An XRPL escrow locks funds on the ledger until a time and/or a PREIMAGE-SHA-256 condition is met, then they can be released to the destination or, if CancelAfter was set, returned to the sender. QU1PU can draft an XRP EscrowCreate in plain words.",
+      summary: "Locks XRP on the ledger until a time and/or a condition, then releases or returns it.",
       steps: [
         "Decide whether the funds should unlock at a time, with a condition, or both.",
         "Gather the destination address, the XRP amount, and the timing (FinishAfter and optional CancelAfter).",
@@ -197,6 +202,7 @@
       ctaLabel: "Read the official payment docs",
       flowPath: null,
       why: "A Payment can send XRP from one account to another in a single transaction when it is accepted. That is different from escrow, which locks funds until a time or condition. QU1PU drafts escrows; it does not draft Payment transactions.",
+      summary: "Sends XRP from one account to another in one transaction, with no lock. QU1PU does not draft payments.",
       steps: [
         "Confirm the destination classic address. If that account uses destination tags (many services do), include the correct tag.",
         "Choose the XRP amount. A Payment delivers when it succeeds — funds are not held in escrow.",
@@ -220,6 +226,7 @@
       ctaLabel: "Read the official Checks docs",
       flowPath: null,
       why: "Checks are deferred payments similar to paper checks. Unlike an escrow or payment channel, funds are not set aside when a check is created — money only moves when the check is cashed. If the sender does not have the funds at cashing time, it fails and can be retried until expiry. QU1PU cannot draft Checks yet.",
+      summary: "Lets the recipient cash later without locking funds now. QU1PU cannot draft Checks yet.",
       steps: [
         "The sender creates a Check (CheckCreate) to a destination, with SendMax and an optional expiration.",
         "The destination cashes it with CheckCash (Amount or DeliverMin) while it is still valid.",
@@ -243,6 +250,7 @@
       ctaLabel: "Read the official payment channel docs",
       flowPath: null,
       why: "Payment channels set XRP aside so the sender can issue off-ledger claims that the recipient can redeem later in one or more PaymentChannelClaim transactions. They are for asynchronous, often small, unidirectional XRP payments. QU1PU cannot draft payment channels yet.",
+      summary: "Sets XRP aside for ongoing off-ledger claims the recipient can redeem later. QU1PU cannot draft these yet.",
       steps: [
         "The sender creates a channel (PaymentChannelCreate) with Destination, Amount, SettleDelay, and PublicKey, and an optional CancelAfter.",
         "The sender may add more XRP later with PaymentChannelFund.",
@@ -265,6 +273,7 @@
       ctaLabel: "Read the official trust line docs",
       flowPath: null,
       why: "Trust line tokens are held on trust lines, which enforce that you cannot cause someone else to hold a token they do not want. You set a limit with TrustSet. QU1PU cannot draft TrustSet transactions.",
+      summary: "Sets a limit so you can hold a token from an issuer. QU1PU cannot draft TrustSet yet.",
       steps: [
         "Identify the issuer and currency code of the token you want to hold.",
         "Submit a TrustSet with LimitAmount (currency, issuer, and the maximum you are willing to hold).",
@@ -287,6 +296,7 @@
       ctaLabel: "Read the official multi-signing docs",
       flowPath: null,
       why: "Multi-signing authorizes transactions with a combination of keys. You configure a signer list with SignerListSet, including a quorum and signer entries. QU1PU cannot draft signer lists.",
+      summary: "Requires a group of keys to approve transactions. QU1PU cannot draft signer lists yet.",
       steps: [
         "Decide which accounts or keys should be signers and what quorum you need.",
         "Submit SignerListSet with SignerQuorum and SignerEntries, following official limits.",
@@ -309,6 +319,7 @@
       ctaLabel: "Read the official offer docs",
       flowPath: null,
       why: "The XRP Ledger has a built-in decentralized exchange. OfferCreate places a bid or ask; OfferCancel removes one. QU1PU cannot draft offers and does not give trading advice.",
+      summary: "Places or cancels a trade on the ledger’s built-in exchange. QU1PU cannot draft offers.",
       steps: [
         "Read how official offers work, including taker-pays and taker-gets amounts.",
         "Submit OfferCreate to place an offer, or OfferCancel to remove one you own.",
@@ -331,6 +342,7 @@
       ctaLabel: "Read the official AMM docs",
       flowPath: null,
       why: "Automated market makers on the XRP Ledger hold pooled assets and are managed with transactions such as AMMCreate, AMMDeposit, AMMWithdraw, AMMBid, AMMVote, and AMMDelete. QU1PU cannot draft AMM transactions and does not suggest whether to use one.",
+      summary: "Uses a pooled automated market maker on the ledger. QU1PU cannot draft AMM transactions.",
       steps: [
         "Read the official AMM concept page so the pool, shares, and transaction types are clear.",
         "AMMCreate starts a pool; deposits, withdrawals, bids, and votes have their own transaction types.",
@@ -352,6 +364,7 @@
       ctaLabel: "Read the official NFT docs",
       flowPath: null,
       why: "The XRP Ledger can issue NFTokens with built-in NFT transaction types. QU1PU cannot mint or trade NFTs, and this is not an escrow.",
+      summary: "Uses the ledger’s built-in NFToken transactions. QU1PU cannot mint or trade NFTs.",
       steps: [
         "Read the official NFT concept page for minting, offers, and brokered sales.",
         "Use the NFT transaction types described there, and sign in your own wallet."
@@ -372,6 +385,7 @@
       ctaLabel: "Read the official Tickets docs",
       flowPath: null,
       why: "A Ticket sets aside a sequence number so a transaction can be sent later, outside normal sequence order. That is useful when collecting multi-signatures. QU1PU cannot draft TicketCreate.",
+      summary: "Reserves a sequence number so a transaction can be sent later, out of order.",
       steps: [
         "Submit TicketCreate to set aside one or more sequence numbers.",
         "Later transactions can consume a Ticket instead of the next account sequence.",
@@ -393,6 +407,7 @@
       ctaLabel: "Read the official Batch docs",
       flowPath: null,
       why: "Batch transactions can group several inner transactions so they are processed together under official Batch rules. QU1PU cannot draft Batch transactions.",
+      summary: "Groups several transactions so they are processed together. QU1PU cannot draft Batch yet.",
       steps: [
         "Read the official Batch concept and Batch transaction pages for allowed modes and inner fields.",
         "Build and sign the Batch in your own wallet if that feature applies to your case."
@@ -413,6 +428,7 @@
       ctaLabel: "Read the official Credentials docs",
       flowPath: null,
       why: "Credentials are official ledger tools for authorization and compliance-style attestations, including use with deposit authorization and permissioned domains. QU1PU cannot draft Credential transactions.",
+      summary: "Official attestations for authorization and compliance-style checks. QU1PU cannot draft these yet.",
       steps: [
         "Read the official Credentials page for CredentialCreate, CredentialAccept, and CredentialDelete.",
         "Sign any transaction in your own wallet."
@@ -435,6 +451,7 @@
       ctaLabel: "Open QU1PU Lending",
       flowPath: "#lending",
       why: "The official Lending Protocol is an on-ledger way to arrange fixed-term, uncollateralized loans funded from a Single Asset Vault, managed by a loan broker. QU1PU explains it from official docs and does not build or sign loan transactions.",
+      summary: "Official on-ledger loans funded from a vault. Education only — QU1PU does not draft loans.",
       steps: [
         "Read the official Lending Protocol page and the amendment status.",
         "Open the QU1PU Lending tile for a short walkthrough from those docs.",
@@ -458,6 +475,7 @@
       ctaLabel: "Open QU1PU Vault",
       flowPath: "#vault",
       why: "A Single Asset Vault aggregates one asset from depositors and can fund other protocol features such as lending. It is not the same thing as a time-based escrow for a family member. QU1PU explains vaults from official docs and does not build or sign VaultCreate.",
+      summary: "Pools one asset from depositors for other protocol features. Education only, and not a family escrow.",
       steps: [
         "Read the official Single Asset Vaults page and the amendment status.",
         "Open the QU1PU Vault tile for a short walkthrough from those docs.",
@@ -480,6 +498,7 @@
       ctaLabel: "Draft one time-based escrow",
       flowPath: "escrow/",
       why: "The XRP Ledger does not have a native recurring-payment or allowance transaction type. Related official tools are separate timed escrows, payment channels for ongoing claims, or Checks that can be cashed later. QU1PU can only draft one XRP escrow at a time.",
+      summary: "The ledger has no repeating payment type. Related official tools are timed escrows, payment channels, or Checks.",
       steps: [
         "If you want to lock an amount until a date, draft a time-based escrow (EscrowCreate with FinishAfter).",
         "If you want ongoing, incremental XRP payments, read the official payment channel docs — QU1PU cannot draft those yet.",
@@ -503,6 +522,7 @@
       ctaLabel: "Draft one escrow at a time",
       flowPath: "escrow/",
       why: "The XRP Ledger does not have a single escrow or payment type that splits one amount to several destinations. Officially, each Payment or EscrowCreate has one Destination. You would submit a separate transaction for each recipient.",
+      summary: "One payment or escrow has a single destination. Each recipient needs their own transaction.",
       steps: [
         "List each recipient’s classic address and the amount for that person.",
         "Draft and sign a separate Payment or EscrowCreate for each destination.",
@@ -524,6 +544,7 @@
       ctaLabel: "Open the Transaction Tracer",
       flowHref: "https://b34n5.xyz/tracer/",
       why: "After a transaction is submitted, you can look it up with a hash or account address and read the result. I don’t submit transactions for you.",
+      summary: "Looks up a submitted transaction by hash or address. QU1PU does not submit it for you.",
       steps: [
         "Copy the transaction hash or the account address involved.",
         "Look it up on a public explorer or in the Transaction Tracer.",
@@ -545,6 +566,7 @@
       ctaLabel: "Open the Balance Checker",
       flowHref: "https://b34n5.xyz/checker/",
       why: "Anyone can look up the XRP balance of a public classic address. You do not need to share a seed.",
+      summary: "Looks up the public XRP balance of a classic address. No seed is needed.",
       steps: [
         "Have the classic address starting with r — never a seed.",
         "Look it up in the Balance Checker or on a public explorer."

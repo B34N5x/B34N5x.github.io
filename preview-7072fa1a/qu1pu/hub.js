@@ -72,49 +72,97 @@
     node.appendChild(wrap);
   }
 
-  function renderPathCard(msg, path, alternatives, fallback) {
+  let suggestN = 0;
+
+  function sourceItems(path) {
+    return (path && path.docs ? path.docs : []).map((d) => {
+      if (!d) return null;
+      if (typeof d === "string") {
+        return { href: d, label: d.replace(/^https:\/\/xrpl\.org\/docs\//, "") };
+      }
+      return { href: d.href, label: d.label || String(d.href || "").replace(/^https:\/\/xrpl\.org\/docs\//, "") };
+    }).filter((d) => d && d.href && allowedHref(d.href));
+  }
+
+  function bindReadMore(btn, panel) {
+    btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") === "true";
+      const next = !open;
+      btn.setAttribute("aria-expanded", next ? "true" : "false");
+      btn.textContent = next ? "Read less" : "Read more";
+      panel.hidden = !next;
+    });
+  }
+
+  function renderSuggestion(path) {
+    const uid = "deal-more-" + (++suggestN);
+    const row = el("article", { className: "deal-suggest" });
+    row.appendChild(el("h3", { className: "deal-title", id: uid + "-title", text: path.title || "Path" }));
+    const summary = path.summary || "";
+    if (summary) row.appendChild(el("p", { className: "deal-summary", text: summary }));
+
+    const panel = el("div", { className: "deal-more", id: uid, hidden: true });
+    panel.setAttribute("role", "region");
+    panel.setAttribute("aria-labelledby", uid + "-title");
+    if (path.why) panel.appendChild(el("p", { className: "deal-why", text: path.why }));
+    if (path.caveat) panel.appendChild(el("p", { className: "deal-caveat", text: path.caveat }));
+    if (path.txTypes && path.txTypes.length) {
+      panel.appendChild(el("p", { className: "deal-tx", text: "Transaction types: " + path.txTypes.join(", ") + "." }));
+    }
+    if (path.fields && path.fields.length) {
+      panel.appendChild(el("p", { className: "deal-fields", text: "You'll need: " + path.fields.join(", ") + "." }));
+    }
+    if (path.steps && path.steps.length) {
+      const ol = el("ol", { className: "deal-steps" });
+      path.steps.forEach((step) => ol.appendChild(el("li", { text: step })));
+      panel.appendChild(ol);
+    }
+    if (path.unsupportedNote) panel.appendChild(el("p", { className: "deal-unsupported", text: path.unsupportedNote }));
+    const srcs = sourceItems(path);
+    if (srcs.length) {
+      const srcWrap = el("p", { className: "deal-sources" });
+      srcWrap.appendChild(document.createTextNode("Source: "));
+      srcs.forEach((item, i) => {
+        if (i) srcWrap.appendChild(document.createTextNode(" · "));
+        const a = el("a", { href: item.href, rel: "noopener", text: item.label || item.href });
+        if (/^https?:/i.test(item.href)) a.target = "_blank";
+        srcWrap.appendChild(a);
+      });
+      panel.appendChild(srcWrap);
+    }
+    if (path.cta && path.cta.href && allowedHref(path.cta.href)) {
+      const a = el("a", { className: "deal-cta", href: path.cta.href, text: path.cta.label || "Continue" });
+      if (/^https?:/i.test(path.cta.href)) { a.target = "_blank"; a.rel = "noopener"; }
+      panel.appendChild(a);
+    }
+
+    const btn = el("button", {
+      type: "button",
+      className: "deal-readmore",
+      text: "Read more"
+    });
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", uid);
+    bindReadMore(btn, panel);
+
+    row.appendChild(btn);
+    row.appendChild(panel);
+    return row;
+  }
+
+  function renderPathCard(msg, path, alternatives, fallback, question) {
     if (!path && !(alternatives || []).length) return;
     const card = el("div", { className: "deal-path" + (fallback ? " deal-fallback" : "") });
-    if (path) {
-      card.appendChild(el("p", { className: "deal-kicker", text: path.supported ? "Suggested path" : (path.kind === "edu" ? "From official docs" : "Official path") }));
-      card.appendChild(el("h3", { className: "deal-title", text: path.title || "Path" }));
-      if (path.why) card.appendChild(el("p", { className: "deal-why", text: path.why }));
-      if (path.caveat) card.appendChild(el("p", { className: "deal-caveat", text: path.caveat }));
-      if (path.txTypes && path.txTypes.length) {
-        card.appendChild(el("p", { className: "deal-tx", text: "Transaction types: " + path.txTypes.join(", ") + "." }));
-      }
-      if (path.fields && path.fields.length) {
-        card.appendChild(el("p", { className: "deal-fields", text: "You'll need: " + path.fields.join(", ") + "." }));
-      }
-      if (path.steps && path.steps.length) {
-        const ol = el("ol", { className: "deal-steps" });
-        path.steps.forEach((step) => ol.appendChild(el("li", { text: step })));
-        card.appendChild(ol);
-      }
-      if (path.unsupportedNote) card.appendChild(el("p", { className: "deal-unsupported", text: path.unsupportedNote }));
-      if (path.question) card.appendChild(el("p", { className: "deal-ask", text: path.question }));
-      if (path.cta && path.cta.href && allowedHref(path.cta.href)) {
-        const a = el("a", { className: "deal-cta", href: path.cta.href, text: path.cta.label || "Continue" });
-        if (/^https?:/i.test(path.cta.href)) { a.target = "_blank"; a.rel = "noopener"; }
-        card.appendChild(a);
-      }
-    }
-    if (alternatives && alternatives.length) {
-      const altWrap = el("div", { className: "deal-alts" });
-      altWrap.appendChild(el("p", { className: "deal-alts-label", text: path ? "Other possible paths" : "Most likely official paths" }));
-      alternatives.forEach((alt) => {
-        const row = el("div", { className: "deal-alt" });
-        row.appendChild(el("strong", { text: alt.title || "Path" }));
-        if (alt.why) row.appendChild(el("p", { text: alt.why }));
-        if (alt.cta && alt.cta.href && allowedHref(alt.cta.href)) {
-          const a = el("a", { className: "deal-cta deal-cta-alt", href: alt.cta.href, text: alt.cta.label || "Open" });
-          if (/^https?:/i.test(alt.cta.href)) { a.target = "_blank"; a.rel = "noopener"; }
-          row.appendChild(a);
-        }
-        altWrap.appendChild(row);
-      });
-      card.appendChild(altWrap);
-    }
+    const kicker = fallback ? "Most likely official paths" : (path && alternatives && alternatives.length ? "Possible paths" : (path && path.supported ? "Suggested path" : (path && path.kind === "edu" ? "From official docs" : "Official path")));
+    card.appendChild(el("p", { className: "deal-kicker", text: kicker }));
+    const list = el("div", { className: "deal-list" });
+    if (path) list.appendChild(renderSuggestion(path));
+    (alternatives || []).forEach((alt) => {
+      if (alt) list.appendChild(renderSuggestion(alt));
+    });
+    card.appendChild(list);
+    const q = question || (path && path.question) || "";
+    if (q) card.appendChild(el("p", { className: "deal-ask", text: q }));
     card.appendChild(el("p", { className: "deal-note", text: "General information only — not financial or legal advice." }));
     msg.appendChild(card);
   }
@@ -126,10 +174,14 @@
     if (showBody) msg.appendChild(el("div", { className: "body", text: String(text || "") }));
     if (extra) {
       if (role === "bot") {
-        renderPathCard(msg, extra.path, extra.alternatives, extra.fallback);
+        const q = extra.question || (extra.path && extra.path.question) || "";
+        renderPathCard(msg, extra.path, extra.alternatives, extra.fallback, q);
       }
-      const sources = (extra.sources || []).map((s) => typeof s === "string" ? { href: s, label: s.replace(/^https:\/\/xrpl\.org\/docs\//, "") } : s);
-      appendLinks(msg, sources, "Source:");
+      const hasPathCard = !!(extra.path || (extra.alternatives && extra.alternatives.length));
+      if (!hasPathCard) {
+        const sources = (extra.sources || []).map((s) => typeof s === "string" ? { href: s, label: s.replace(/^https:\/\/xrpl\.org\/docs\//, "") } : s);
+        appendLinks(msg, sources, "Source:");
+      }
       const tools = (extra.tools || []).filter((t) => {
         if (!t) return false;
         if (extra.path && extra.path.cta && t.href === extra.path.cta.href) return false;
@@ -215,7 +267,8 @@
       warn: !!(ans.blocked || ans.warn),
       path: ans.path || null,
       alternatives: ans.alternatives || [],
-      fallback: !!ans.fallback
+      fallback: !!ans.fallback,
+      question: ans.question || (ans.path && ans.path.question) || (ans.routeState && ans.routeState.question) || null
     };
     addMsg(log, "bot", ans.a, extra);
   }

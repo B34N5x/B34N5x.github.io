@@ -226,6 +226,7 @@
 
 /* Deal path cards in the topic chat */
 .deal-path{
+  scroll-margin-top:84px;
   margin-top:.75rem;
   padding:.85rem 1rem 1rem;
   border:1px solid rgba(46,230,208,.28);
@@ -238,20 +239,28 @@
   letter-spacing:.08em;
   text-transform:uppercase;
   color:var(--green);
-  margin:0 0 .35rem;
+  margin:0 0 .55rem;
 }
+.deal-list{display:flex;flex-direction:column;gap:.75rem}
+.deal-suggest{padding:0;scroll-margin-top:84px}
 .deal-title{
   font-size:1.05rem;
-  margin:0 0 .4rem;
+  margin:0 0 .25rem;
   color:#e9fbf7;
 }
-.deal-why,.deal-tx,.deal-fields,.deal-caveat,.deal-ask,.deal-note{
+.deal-summary{
+  margin:0 0 .15rem;
+  line-height:1.45;
+  font-size:.92rem;
+  color:var(--text);
+}
+.deal-why,.deal-tx,.deal-fields,.deal-caveat,.deal-ask,.deal-note,.deal-sources,.deal-unsupported{
   margin:.35rem 0;
   line-height:1.45;
   font-size:.92rem;
 }
 .deal-caveat{color:#f3d27a}
-.deal-ask{color:var(--green);font-weight:600}
+.deal-ask{color:var(--green);font-weight:600;margin-top:.85rem}
 .deal-note{color:var(--dim);font-size:.82rem;margin-top:.8rem}
 .deal-steps{
   margin:.5rem 0 .75rem 1.1rem;
@@ -260,21 +269,104 @@
 }
 .deal-steps li{margin:.3rem 0}
 .deal-cta{
-  display:inline-block;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
   margin:.55rem .6rem .2rem 0;
-  padding:.45rem .85rem;
+  padding:.45rem 1rem;
   border-radius:999px;
   background:var(--green);
   color:#07120c;
   font-weight:700;
   text-decoration:none;
   border:1px solid var(--green);
+  box-sizing:border-box;
 }
-.deal-cta:focus{outline:2px solid var(--teal);outline-offset:2px}
-.deal-cta-alt{background:transparent;color:var(--green)}
-.deal-alts{margin-top:.85rem;padding-top:.6rem;border-top:1px solid rgba(46,230,208,.18)}
-.deal-alts-label{font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 .4rem}
-.deal-alt{margin:.55rem 0}
-.deal-alt strong{display:block;color:#e9fbf7}
-.deal-alt p{margin:.25rem 0;font-size:.9rem}
-.deal-unsupported{margin:.45rem 0;line-height:1.45;font-size:.92rem;color:#cfeae4}
+.deal-cta:focus-visible,
+.deal-readmore:focus-visible,
+.deal-sources a:focus-visible,
+.topic-ask button:focus-visible,
+.topic-ask input:focus-visible,
+.topic-tab:focus-visible,
+.tile-head:focus-visible,
+.open-assist:focus-visible,
+.ghost-link:focus-visible,
+.top a:focus-visible,
+.foot a:focus-visible,
+.skip:focus-visible{
+  outline:2px solid var(--teal);
+  outline-offset:2px;
+}
+.deal-readmore{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  min-width:44px;
+  margin:.2rem 0 .15rem;
+  padding:.4rem .9rem;
+  border-radius:8px;
+  font-family:var(--mono);
+  font-size:.85rem;
+  background:transparent;
+  color:var(--teal);
+  border:1px solid var(--line);
+  cursor:pointer;
+}
+.deal-more{margin-top:.35rem}
+.deal-more[hidden]{display:none}
+.deal-sources a{color:var(--teal)}
+.deal-unsupported{color:#cfeae4}
+
+/* Make the primary Ask control easy to hit on a phone */
+.topic-ask button.primary{
+  min-height:44px;
+  min-width:44px;
+  background:var(--green);
+  color:#07120c;
+  border-color:var(--green);
+}
+.topic-ask input{min-height:44px}
+
+@media (prefers-reduced-motion:reduce){
+  .deal-path,.deal-cta,.deal-readmore{transition:none}
+}
+
+
+/* Solid header so page titles do not run through the menu. Phone nav wraps so destinations stay visible. */
+.top{
+  background:#07090b;
+  pointer-events:auto;
+  border-bottom:1px solid rgba(46,230,208,.18);
+}
+@media (max-width:700px){
+  header.top nav,
+  .top nav{
+    flex-wrap:wrap!important;
+    mask-image:none!important;
+    -webkit-mask-image:none!important;
+    white-space:normal;
+    row-gap:8px;
+    padding-right:0;
+  }
+  .topic-tab,
+  .top a{
+    min-height:44px;
+    display:inline-flex;
+    align-items:center;
+  }
+}
+.topic-tab{
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+}
+.skip:focus,
+.skip:focus-visible{
+  min-height:44px;
+  min-width:44px;
+  display:inline-flex;
+  align-items:center;
+  padding:10px 14px;
+}
