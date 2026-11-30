@@ -1,0 +1,34 @@
+{
+  "name": "fullscreen-deploy",
+  "date": "2026-11-05",
+  "timezone": "Australia/Sydney",
+  "branch": "preview-sec",
+  "preview_only": true,
+  "live_deploy": false,
+  "rollback_hash": "827d254",
+  "files": [
+    "wallet.js",
+    "CHANGELOG.md",
+    "docs/ERROR_LOG.md",
+    "updates/2026-11-05-fullscreen-deploy.json"
+  ],
+  "cause": "wallet.js main.js?v=91 vs index.html v=92 dual renderer black canvas",
+  "fix": "sync wallet.js to main.js?v=92",
+  "verify": "test:verify PASS; avatar_integrity laser mean~58; fullscreen_btn layout OK",
+  "notes": "Power Zerp trait-builder code unchanged this pass; comparison shots only (Task B)",
+  "commit": "d7e0851",
+  "deploy_tip": "212ef117",
+  "compare_shots": [
+    "shots/preview/compare/side-by-side-power-zerp-5005.png",
+    "shots/preview/compare/side-by-side-little-ledger-7962.png",
+    "shots/preview/compare/side-by-side-big-cup-thanks.png",
+    "shots/preview/compare/side-by-side-sample-katana.png"
+  ],
+  "compare_findings": {
+    "power_zerp_5005": "type=generic fallback=palette → orange bean+helmet; real is orange Power-Ranger humanoid pixel art",
+    "little_ledger_7962": "type=robot → still yellow bean+hat; real is pixel humanoid with green X helmet",
+    "big_cup_thanks": "type=generic fallback → purple bean; real is cartoon creature with mug",
+    "sample_katana": "type=human from traits → still reads as beige bean+red hat (humanoid mapping weak)"
+  },
+  "power_zerp_status": "OPEN (comparisons only; builder not changed)"
+}
