@@ -18,7 +18,25 @@ import {
   ToggleMachine,
   nearBeat,
   clamp,
+  mergeHandSources,
+  coverMap,
+  cursorSource,
 } from "./gestures.js";
+
+import {
+  createBeansProfile,
+  GuidedMapper,
+  GUIDE_STEPS,
+  summariseGuide,
+  guideSample,
+} from "./profiles.js";
+
+import {
+  GestureRecorder,
+  skeletonFromFrame,
+  replayFrame,
+  sequenceScore,
+} from "./recorder.js";
 
 import {
   defaultTargetCatalog,
@@ -86,6 +104,16 @@ const state = {
   distanceM: 2,
   distSample: null,
   distResults: [],
+  testMode: false,
+  lastRouted: {},
+  lastRoutedSummary: "none yet",
+  poseLm: null,
+  profile: createBeansProfile(),
+  guide: new GuidedMapper(),
+  guideSnap: null,
+  recorder: new GestureRecorder(),
+  replayRaf: 0,
+  deviceOnline: false,
   video: {
     playing: false,
     paused: false,
@@ -113,7 +141,7 @@ const router = new ActionRouter(defaultTargetCatalog({
   dume: dumeHooks,
 }), { activeIds: ["dummy"] });
 
-router.onLog = (entry) => appendLog(entry);
+router.onLog = (entry) => { appendLog(entry); rememberRouted(entry); };
 
 function restoreTargets() {
   const saved = loadJson(STORAGE_KEYS.targets, null);
@@ -286,9 +314,9 @@ function formatLog(entry) {
 }
 
 function setSysBadge() {
-  const on = state.toggle.enabled;
+  const on = mappingsEnabled();
   $("sys-badge").dataset.on = on ? "1" : "0";
-  $("sys-badge").textContent = on ? "GESTURES ON" : "GESTURES OFF";
+  $("sys-badge").textContent = state.testMode ? "TEST MODE" : (state.toggle.enabled ? "GESTURES ON" : "GESTURES OFF");
   $("lock-dot").hidden = !currentLock().locked;
   $("lock-banner").hidden = !currentLock().locked;
 }
@@ -314,23 +342,19 @@ function videoSnapshot(t = performance.now()) {
 async function loadModels() {
   $("cam-status").textContent = "Loading MC² tracker (MediaPipe, Apache-2.0)…";
   const vision = await FilesetResolver.forVisionTasks(WASM);
-  const opts = (model, extra) => ({
-    baseOptions: { modelAssetPath: model, delegate: "GPU" },
+  const handOpts = { numHands: 2, minHandDetectionConfidence: 0.25, minHandPresenceConfidence: 0.25, minTrackingConfidence: 0.25 };
+  const opts = (model, extra, delegate = "GPU") => ({
+    baseOptions: { modelAssetPath: model, delegate },
     runningMode: "VIDEO",
     ...extra,
   });
   try {
     state.pose = await PoseLandmarker.createFromOptions(vision, opts(POSE_MODEL, { numPoses: 1 }));
-    state.hands = await HandLandmarker.createFromOptions(vision, opts(HAND_MODEL, { numHands: 2 }));
+    state.hands = await HandLandmarker.createFromOptions(vision, opts(HAND_MODEL, handOpts));
   } catch (err) {
     console.warn("GPU delegate failed, trying CPU", err);
-    const cpu = (model, extra) => ({
-      baseOptions: { modelAssetPath: model, delegate: "CPU" },
-      runningMode: "VIDEO",
-      ...extra,
-    });
-    state.pose = await PoseLandmarker.createFromOptions(vision, cpu(POSE_MODEL, { numPoses: 1 }));
-    state.hands = await HandLandmarker.createFromOptions(vision, cpu(HAND_MODEL, { numHands: 2 }));
+    state.pose = await PoseLandmarker.createFromOptions(vision, opts(POSE_MODEL, { numPoses: 1 }, "CPU"));
+    state.hands = await HandLandmarker.createFromOptions(vision, opts(HAND_MODEL, handOpts, "CPU"));
   }
   $("cam-status").textContent = "Tracker ready. Start the camera when you are in frame.";
 }
@@ -398,10 +422,12 @@ async function loop(ts) {
   }
 
   const poseLm = poseRes?.landmarks?.[0] || null;
+  state.poseLm = poseLm;
   const body = assessBody(poseLm, state.body, dt);
   state.body = body;
 
-  const hands = classifyFrameHands(handRes);
+  const mpHands = classifyFrameHands(handRes);
+  const hands = mergeHandSources(mpHands, poseLm, body.shoulderWidth);
   state.left = hands.left;
   state.right = hands.right;
 
@@ -442,8 +468,12 @@ async function loop(ts) {
 
   updateLiveTags(hands, body, lock);
   if (state.distSample) tickDistance(ts, hands);
+  tickGuide(ts, dt, hands, body);
+  tickRecorder(ts, hands, body);
 
-  if (state.toggle.enabled) {
+  const mappingOn = state.toggle.enabled || state.testMode;
+  if (mappingOn) {
+    if (state.testMode && !router.systemOn) router.systemOn = true;
     await runMappings(ts, hands, body);
   } else {
     $("cursor").hidden = true;
@@ -452,6 +482,7 @@ async function loop(ts) {
     state.hoverOn = false;
     state.smoother.reset();
   }
+  updateDebug(hands, body, lock);
   refreshResultsQuiet();
 }
 
@@ -506,6 +537,7 @@ async function runMappings(t, hands, body) {
   const pointing = onePointing(hands);
   const onePalm = oneOpenPalm(hands);
   const punchHand = fistsForPunch(hands);
+  const cursor = cursorSource(hands, body);
 
   // punch history
   const fist = punchHand;
@@ -523,8 +555,8 @@ async function runMappings(t, hands, body) {
     maybeHit("right");
   }
 
-  if (pointing) {
-    const raw = mapPoint(pointing.indexTip);
+  if (cursor?.tip) {
+    const raw = mapPoint(cursor.tip);
     const sm = state.smoother.push(raw);
     if (sm) {
       state.cursor = sm;
@@ -535,19 +567,19 @@ async function runMappings(t, hands, body) {
       if (held && !state.hoverOn) {
         state.hoverOn = true;
         await router.route("hover", { t, active: true, x: sm.x, y: sm.y });
-        mark("hover", "pass", pointing.confidence, "point held");
+        mark("hover", "pass", (pointing || cursor).confidence, "point held");
       }
       if (held && moved && !state.dragging) {
         state.dragging = true;
         await router.route("drag-start", { t, x: sm.x, y: sm.y });
-        mark("drag", "pass", pointing.confidence, "held point moved");
+        mark("drag", "pass", (pointing || cursor).confidence, "held point moved");
       }
       if (state.dragging) {
         await router.route("drag-move", { t, x: sm.x, y: sm.y, ...localParams(sm) });
       } else {
-        await router.route("cursor-move", { t, x: sm.x, y: sm.y, confidence: pointing.confidence, ...localParams(sm) });
+        await router.route("cursor-move", { t, x: sm.x, y: sm.y, confidence: (pointing || cursor).confidence, ...localParams(sm) });
       }
-      mark("point", "pass", pointing.confidence, "smoothed cursor");
+      if (cursor.mode === "point") mark("point", "pass", cursor.confidence, "smoothed cursor");
       state.lastPoint = sm;
     }
     $("cursor").hidden = false;
@@ -615,9 +647,9 @@ function fistsForPunch(hands) {
 
 function mapPoint(tip) {
   if (!tip) return { x: 0.5, y: 0.5 };
-  let x = tip.x;
-  if (state.facing === "user") x = 1 - x;
-  return { x: clamp(x, 0, 1), y: clamp(tip.y, 0, 1) };
+  const video = $("cam");
+  const stage = $("stage");
+  return coverMap(tip, video, stage, state.facing === "user");
 }
 
 function placeCursor(pt) {
@@ -726,7 +758,12 @@ function drawOverlay(body, hands, calib) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const flip = state.facing === "user";
-  const px = (p) => ({ x: (flip ? 1 - p.x : p.x) * canvas.width, y: p.y * canvas.height });
+  const video = $("cam");
+  const stage = $("stage");
+  const px = (p) => {
+    const n = coverMap(p, video, stage, flip);
+    return { x: n.x * canvas.width, y: n.y * canvas.height };
+  };
   ctx.lineWidth = 2;
   const drawPt = (p, color) => {
     if (!p) return;
@@ -976,12 +1013,15 @@ function collectResults() {
   return {
     tool: "MC² by B34N5",
     device: "DUM-E=MC²",
+    deviceOnline: false,
     preview: "preview-f912b5d0",
-    version: "v1-preview",
+    version: "v2-preview",
     at: new Date().toISOString(),
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
     camera: { facing: state.facing, running: !!state.stream },
-    gesturesEnabled: state.toggle.enabled,
+    gesturesEnabled: state.toggle.enabled || state.testMode,
+    testMode: state.testMode,
+    profile: { id: state.profile.id, name: state.profile.name, role: state.profile.role, calibrated: state.profile.calibrated, customGestures: (state.profile.customGestures || []).map((g) => ({ id: g.id, name: g.name, action: g.action })) },
     videoLock: currentLock(),
     checks: CHECKS.map((c) => ({ id: c.id, name: c.name, ...state.checks[c.id] })),
     distance: state.distResults,
@@ -989,7 +1029,7 @@ function collectResults() {
     mappingSets: listMappingSets(),
     actionLog: router.log.slice(-200),
     dumeEvents: router.targets.find((t) => t.id === "dume-log")?.state?.events?.slice(-200) || [],
-    notes: "Preview only. No video or pose data is included. Nothing was installed on the DUM-E=MC² device.",
+    notes: "Preview only. DUM-E=MC² was offline; actions stayed on this page. No video or pose data is included. Nothing was installed on the device.",
   };
 }
 
@@ -1044,9 +1084,264 @@ function renderSets() {
 
 /* ---------- wire UI ---------- */
 
+
+
+function mappingsEnabled() {
+  return state.toggle.enabled || state.testMode;
+}
+
+function rememberRouted(entry) {
+  if (!entry || entry.skipped) {
+    if (entry?.skipped) state.lastRoutedSummary = `${entry.action} skipped (${entry.reason})`;
+    return;
+  }
+  const bits = [];
+  for (const t of entry.targets || []) {
+    const msg = t.reason === "not-supported" ? "not supported" : t.ok ? "ok" : (t.reason || "failed");
+    state.lastRouted[t.id] = `${entry.action}: ${msg}`;
+    bits.push(`${t.name}: ${msg}`);
+  }
+  if (bits.length) state.lastRoutedSummary = `${entry.action} → ${bits.join(" · ")}`;
+  updateDebug(state.left && state.right ? { left: state.left, right: state.right, list: [] } : { left: state.left, right: state.right, mpCount: 0 }, state.body, currentLock());
+}
+
+function updateDebug(hands, body, lock) {
+  const elH = $("dbg-hands");
+  if (!elH) return;
+  const nMp = hands?.mpCount ?? (hands?.list || []).filter((h) => h.source === "hand").length;
+  const nPose = (hands?.poseFilled ?? 0) || [hands?.left, hands?.right].filter((h) => h && h.source === "pose").length;
+  const n = [hands?.left, hands?.right].filter(Boolean).length;
+  elH.textContent = `${n} (${nMp} fine, ${nPose} pose)`;
+  const bits = [];
+  for (const [side, h] of [["L", hands?.left], ["R", hands?.right]]) {
+    if (h) bits.push(`${side} ${h.pose} ${(h.confidence * 100).toFixed(0)}% ${h.source || ""}`);
+  }
+  if (!bits.length) bits.push(body?.leftHand || body?.rightHand ? "body tracked, no hand pose yet" : "none");
+  $("dbg-gesture").textContent = bits.join(" · ");
+  const on = mappingsEnabled();
+  $("dbg-toggle").textContent = state.testMode ? "TEST MODE (skip toggle)" : (state.toggle.enabled ? "ON" : "OFF") + (lock?.locked ? " · LOCK" : "") + (state.toggle.fistReady ? " · fist ready" : "");
+  $("dbg-routed").textContent = state.lastRoutedSummary || "none yet";
+  const dummy = state.lastRouted.dummy ? `dummy ${state.lastRouted.dummy}` : "";
+  const home = state.lastRouted["smarthome-sim"] ? ` · home ${state.lastRouted["smarthome-sim"]}` : "";
+  const log = state.lastRouted["dume-log"] ? ` · log ${state.lastRouted["dume-log"]}` : "";
+  if (dummy || home || log) $("dbg-routed").textContent = (dummy + home + log).replace(/^ · /, "");
+}
+
+/* ---------- guided Beans mapping ---------- */
+
+function tickGuide(t, dt, hands, body) {
+  const g = state.guide;
+  if (g.phase === "idle" || g.phase === "complete") return;
+  if (hands?.left?.wrist || hands?.right?.wrist) {
+    const fist = fistsForPunch(hands);
+    if (fist?.wrist) {
+      state.punchHist.push({ t, fist: true, wrist: fist.wrist, palmSize: fist.palmSize || 0 });
+      if (state.punchHist.length > 20) state.punchHist.shift();
+    }
+  }
+  const sample = guideSample(hands, body, state.punchHist, t);
+  const snap = g.update(t, sample, dt);
+  if (snap.justGotIt) celebrateGotIt();
+  state.guideSnap = snap;
+  renderGuide(snap);
+}
+
+function celebrateGotIt() {
+  try { navigator.vibrate?.(200); } catch {}
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    osc.type = "sine";
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.1, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+    osc.onended = () => ctx.close().catch(() => {});
+  } catch {}
+}
+
+function renderGuide(snap) {
+  if (!snap) return;
+  const ring = $("guide-ring");
+  const label = $("guide-ring-label");
+  const title = $("guide-title");
+  const got = $("guide-got");
+  const hint = $("guide-hint");
+  const stage = $("guide-stage");
+  const skip = $("btn-guide-skip");
+  const start = $("btn-guide-start");
+  const pct = Math.round((snap.progress || 0) * 100);
+  if (ring) ring.style.strokeDashoffset = String(100 - pct);
+  if (label) label.textContent = pct + "%";
+  stage.classList.toggle("gotit", snap.phase === "gotit");
+  got.hidden = snap.phase !== "gotit";
+  skip.disabled = snap.phase === "idle" || snap.phase === "complete";
+  if (snap.phase === "idle") {
+    title.textContent = "Ready when you are";
+    hint.textContent = "";
+    start.textContent = "Start mapping";
+    drawGuideArt(null);
+    return;
+  }
+  if (snap.phase === "complete") {
+    title.textContent = "Mapping complete";
+    hint.textContent = "Beans’ default poses are saved on this phone.";
+    start.textContent = "Map again";
+    $("guide-summary").hidden = false;
+    const sum = summariseGuide(snap.results);
+    state.profile.calibrated = sum.ok > 0;
+    state.profile.calibration = sum;
+    $("guide-summary").innerHTML = snap.results.map((r) => `<li class="${r.ok ? "ok" : ""}">${esc(r.title)} — ${r.ok ? "Got it" : (r.skipped ? "Skipped" : "Not captured")}</li>`).join("");
+    drawGuideArt(null);
+    return;
+  }
+  const step = snap.step;
+  start.textContent = "Restart";
+  $("guide-summary").hidden = true;
+  if (snap.phase === "relax") {
+    title.textContent = "Relax";
+    hint.textContent = "Next pose starts in a moment.";
+  } else if (snap.phase === "gotit") {
+    title.textContent = step?.title || "Got it";
+    hint.textContent = "";
+  } else if (snap.phase === "hint") {
+    title.textContent = step?.title || "";
+    hint.textContent = "Can’t see that pose yet — move a little closer, or find better light. You don’t need to hold longer.";
+  } else {
+    title.textContent = step?.title || "";
+    hint.textContent = step?.hint || "";
+  }
+  drawGuideArt(step?.icon);
+}
+
+function drawGuideArt(icon) {
+  const el = $("guide-art");
+  if (!el) return;
+  const figures = {
+    palm: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="18" r="8"/><path d="M50 26v28"/><path d="M50 36l-16 10"/><path d="M50 36l22 4"/><path d="M72 40v22M64 38v24M80 42v18M56 38v24"/><path d="M34 54v16"/></svg>',
+    point: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="18" r="8"/><path d="M50 26v28"/><path d="M50 36l-16 12"/><path d="M50 36l18 8"/><path d="M68 44l8-22"/><path d="M34 54v16"/></svg>',
+    fist: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="18" r="8"/><path d="M50 26v28"/><path d="M50 36l-16 12"/><path d="M50 36l20 8"/><circle cx="74" cy="50" r="9" fill="#0d3a30"/></svg>',
+    "both-fists": '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="16" r="8"/><path d="M50 24v26"/><path d="M50 34l-18 8"/><path d="M50 34l18 8"/><circle cx="26" cy="50" r="8"/><circle cx="74" cy="50" r="8"/></svg>',
+    "both-open": '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="16" r="8"/><path d="M50 24v26"/><path d="M50 34l-16 6"/><path d="M50 34l16 6"/><path d="M28 42v18M20 44v14M36 42v16M12 46v10"/><path d="M72 42v18M80 44v14M64 42v16M88 46v10"/></svg>',
+    zoom: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="16" r="8"/><path d="M50 24v22"/><path d="M16 40h68"/><path d="M16 40l-6 8M16 40l-6-8"/><path d="M84 40l6 8M84 40l6-8"/><path d="M44 46v22M56 46v22"/></svg>',
+    scroll: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="50" cy="22" r="8"/><path d="M50 30v18"/><path d="M50 34l-4-18H36"/><path d="M50 36l6 28 10 2"/><path d="M44 46v24M56 46l6 24"/></svg>',
+    punch: '<svg viewBox="0 0 100 90" fill="none" stroke="#3df58f" stroke-width="3"><circle cx="40" cy="18" r="8"/><path d="M40 26v24"/><path d="M40 36l22-2"/><circle cx="72" cy="34" r="8"/><path stroke="#5ff0c8" d="M82 34h12M88 28l8 6-8 6"/></svg>',
+  };
+  el.innerHTML = figures[icon] || '<svg viewBox="0 0 100 90" fill="none" stroke="#2ee6d0" stroke-width="3"><circle cx="50" cy="18" r="8"/><path d="M50 26v28M34 38l16-2 16 8M40 54v20M60 54v20"/></svg>';
+}
+
+function tickRecorder(t, hands, body) {
+  const rec = state.recorder;
+  if (rec.phase === "idle" && !rec.takes.length) return;
+  rec.push(t, skeletonFromFrame(body, hands));
+  if (rec.phase === "recording") {
+    $("mine-status").textContent = `Recording take ${rec.takes.length + 1} of 3…`;
+  } else if (rec.phase === "ready") {
+    $("mine-status").textContent = "3 takes recorded. Save, or try it.";
+    $("btn-mine-save").disabled = false;
+    $("btn-mine-try").disabled = false;
+  } else if (rec.phase === "trying") {
+    const pct = Math.round((rec.lastScore || 0) * 100);
+    $("mine-score-wrap").hidden = false;
+    $("mine-score").textContent = pct + "%";
+    $("mine-score-bar").style.setProperty("--w", pct + "%");
+    if (rec.lastScore >= 0.62) $("mine-status").textContent = `Matched at ${pct}%.`;
+  }
+  if (rec.takes.length && rec.phase !== "recording") drawReplay(t);
+}
+
+function drawReplay(t) {
+  const canvas = $("mine-replay");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = "#050a09";
+  ctx.fillRect(0, 0, w, h);
+  const frame = replayFrame(state.recorder.takes, t, 1800);
+  if (!frame) return;
+  const xy = (p) => p ? [p.x * w, p.y * h] : null;
+  const line = (a, b) => {
+    const pa = xy(a), pb = xy(b);
+    if (!pa || !pb) return;
+    ctx.beginPath();
+    ctx.moveTo(pa[0], pa[1]);
+    ctx.lineTo(pb[0], pb[1]);
+    ctx.stroke();
+  };
+  const dot = (p) => {
+    const q = xy(p);
+    if (!q) return;
+    ctx.beginPath();
+    ctx.arc(q[0], q[1], 4, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  ctx.strokeStyle = "#3df58f";
+  ctx.fillStyle = "#5ff0c8";
+  ctx.lineWidth = 3;
+  line(frame.head, frame.midShoulder);
+  line(frame.midShoulder, frame.midHip);
+  line(frame.midShoulder, frame.leftHand);
+  line(frame.midShoulder, frame.rightHand);
+  line(frame.midHip, frame.leftFoot);
+  line(frame.midHip, frame.rightFoot);
+  dot(frame.head);
+  dot(frame.leftHand);
+  dot(frame.rightHand);
+}
+
+function renderMineList() {
+  const ul = $("mine-list");
+  if (!ul) return;
+  const list = state.profile.customGestures || [];
+  ul.innerHTML = list.length ? "" : "<li class='tiny'>No custom gestures saved in the Beans profile yet.</li>";
+  for (const g of list) {
+    const li = document.createElement("li");
+    li.innerHTML = `<div><div class="name">${esc(g.name)}</div><div class="meta">${esc(g.action)} · ${(g.takes || []).length} takes</div></div>`;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "tinybtn";
+    del.textContent = "Delete";
+    del.addEventListener("click", () => {
+      state.profile.customGestures = state.profile.customGestures.filter((x) => x.id !== g.id);
+      persistProfile();
+      renderMineList();
+    });
+    ul.append(li);
+    li.append(del);
+  }
+}
+
+const PROFILE_KEY = "b34n5.gestureTest.beansProfile.v1";
+function persistProfile() {
+  saveJson(PROFILE_KEY, {
+    customGestures: state.profile.customGestures,
+    calibrated: state.profile.calibrated,
+    calibration: state.profile.calibration,
+    targetSelection: router.selectedIds(),
+  });
+}
+function restoreProfile() {
+  const saved = loadJson(PROFILE_KEY, null);
+  if (!saved) return;
+  if (Array.isArray(saved.customGestures)) state.profile.customGestures = saved.customGestures;
+  if (saved.calibrated) state.profile.calibrated = true;
+  if (saved.calibration) state.profile.calibration = saved.calibration;
+  if (Array.isArray(saved.targetSelection)) router.applySelection(saved.targetSelection);
+}
+
 function wire() {
   restoreTargets();
+  restoreProfile();
   renderTargets();
+  renderGuide(state.guide.snapshot(0));
+  renderMineList();
+  drawGuideArt(null);
+
   renderHome();
   renderDummy();
   renderChecks();
@@ -1168,8 +1463,85 @@ function wire() {
     }
   });
 
+
+  $("chk-test-mode").addEventListener("change", () => {
+    state.testMode = $("chk-test-mode").checked;
+    if (state.testMode) {
+      router.systemOn = true;
+      $("cam-status").textContent = "Test mode on — mappings run now, no two-fist toggle needed. Watch the DUM-E=MC² test screen.";
+    } else if (!state.toggle.enabled) {
+      router.systemOn = false;
+      $("cursor").hidden = true;
+    }
+    setSysBadge();
+    updateDebug({ left: state.left, right: state.right, list: [] }, state.body, currentLock());
+  });
+  $("btn-guide-start").addEventListener("click", () => {
+    const snap = state.guide.start(performance.now());
+    state.guideSnap = snap;
+    renderGuide(snap);
+  });
+  $("btn-guide-skip").addEventListener("click", () => {
+    const snap = state.guide.skip(performance.now());
+    state.guideSnap = snap;
+    renderGuide(snap);
+  });
+  $("btn-mine-rec").addEventListener("click", () => {
+    const rec = state.recorder;
+    rec.name = $("mine-name").value.trim();
+    rec.action = $("mine-action").value;
+    if (rec.startTake(performance.now())) {
+      $("mine-status").textContent = `Recording take ${rec.takes.length + 1} of 3…`;
+      $("btn-mine-save").disabled = true;
+    }
+  });
+  $("btn-mine-try").addEventListener("click", () => {
+    state.recorder.name = $("mine-name").value.trim();
+    state.recorder.startTry();
+    $("mine-score-wrap").hidden = false;
+    $("mine-status").textContent = "Trying… do the move in front of the camera.";
+  });
+  $("btn-mine-save").addEventListener("click", () => {
+    const rec = state.recorder;
+    rec.name = $("mine-name").value.trim() || rec.name;
+    rec.action = $("mine-action").value;
+    const g = rec.toGesture();
+    state.profile.customGestures.unshift(g);
+    persistProfile();
+    renderMineList();
+    $("mine-status").textContent = `Saved “${g.name}” to the Beans profile.`;
+  });
+  $("btn-mine-reset").addEventListener("click", () => {
+    state.recorder.resetTakes();
+    $("btn-mine-save").disabled = true;
+    $("btn-mine-try").disabled = true;
+    $("mine-score-wrap").hidden = true;
+    $("mine-status").textContent = "No takes yet — record 3.";
+  });
+  $("btn-mine-export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ tool: "MC² by B34N5", profile: "Beans", gestures: state.profile.customGestures }, null, 2)], { type: "application/json" });
+    downloadBlob(blob, "mc2-beans-gestures.json");
+  });
+  $("mine-import").addEventListener("change", async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const list = data.gestures || data.customGestures || [];
+      for (const g of list) {
+        if (g && g.name && g.takes) state.profile.customGestures.unshift(g);
+      }
+      persistProfile();
+      renderMineList();
+      $("mine-status").textContent = `Imported ${list.length} gesture(s).`;
+    } catch (err) {
+      $("mine-status").textContent = "Import failed: " + (err.message || err);
+    }
+  });
   router.connectActive().then(() => renderTargets());
 }
+
 
 function downloadBlob(blob, name) {
   const a = document.createElement("a");

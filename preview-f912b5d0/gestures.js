@@ -31,6 +31,10 @@ export const CONFIG = {
   levelSlop: 0.22,
   smootherAlpha: 0.35,
   visMin: 0.35,
+  visMinTip: 0.18,
+  poseFistSpreadMax: 0.42,
+  poseOpenSpreadMin: 0.55,
+  posePointRatio: 1.25,
 };
 
 export function dist(a, b) {
@@ -148,15 +152,24 @@ export function classifyHand(landmarks, score = 1) {
     facing,
     palmSize,
     score: score || 0,
+    source: "hand",
   };
 }
 
-const POSE = {
+export const POSE = {
   nose: 0,
   leftShoulder: 11,
   rightShoulder: 12,
+  leftElbow: 13,
+  rightElbow: 14,
   leftWrist: 15,
   rightWrist: 16,
+  leftPinky: 17,
+  rightPinky: 18,
+  leftIndex: 19,
+  rightIndex: 20,
+  leftThumb: 21,
+  rightThumb: 22,
   leftHip: 23,
   rightHip: 24,
   leftAnkle: 27,
@@ -618,3 +631,165 @@ export const ACTIONS = [
   "system-off",
   "panic-off",
 ];
+
+
+export function posePointLoose(lm, i, minVis = CONFIG.visMinTip) {
+  const p = lm?.[i];
+  if (!p || visibility(p) < minVis) return null;
+  return p;
+}
+
+export function poseHandParts(lm, side) {
+  const L = side === "left";
+  return {
+    wrist: posePoint(lm, L ? POSE.leftWrist : POSE.rightWrist),
+    elbow: posePoint(lm, L ? POSE.leftElbow : POSE.rightElbow),
+    index: posePointLoose(lm, L ? POSE.leftIndex : POSE.rightIndex),
+    pinky: posePointLoose(lm, L ? POSE.leftPinky : POSE.rightPinky),
+    thumb: posePointLoose(lm, L ? POSE.leftThumb : POSE.rightThumb),
+    shoulder: posePoint(lm, L ? POSE.leftShoulder : POSE.rightShoulder),
+  };
+}
+
+/**
+ * Coarse fist/open/point from BlazePose hand keypoints (17–22).
+ * Used when the full Hand Landmarker cannot see fingers at 2–3 m.
+ */
+export function classifyHandFromPose(parts, shoulderWidth = 0.2) {
+  const empty = {
+    pose: "unknown",
+    openness: 0,
+    confidence: 0,
+    indexTip: null,
+    wrist: parts?.wrist || null,
+    curl: { thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0 },
+    facing: 0.5,
+    palmSize: 0,
+    score: 0,
+    source: "pose",
+    handedness: parts?.handedness || "unknown",
+  };
+  if (!parts?.wrist) return empty;
+  const scale = dist2(parts.wrist, parts.elbow) || shoulderWidth || 0.15;
+  const tips = [parts.index, parts.pinky, parts.thumb].filter(Boolean);
+  const spread = tips.length
+    ? tips.reduce((s, p) => s + dist2(p, parts.wrist), 0) / tips.length / scale
+    : 0;
+  const indexLen = parts.index ? dist2(parts.index, parts.wrist) / scale : 0;
+  const pinkyLen = parts.pinky ? dist2(parts.pinky, parts.wrist) / scale : 0;
+  const thumbLen = parts.thumb ? dist2(parts.thumb, parts.wrist) / scale : 0;
+  let pose = "other";
+  let confidence = 0.2;
+  const isFist = tips.length >= 2 && spread > 0 && spread <= CONFIG.poseFistSpreadMax && indexLen <= 0.5;
+  const isOpen = tips.length >= 2 && spread >= CONFIG.poseOpenSpreadMin;
+  const isPoint = parts.index && indexLen >= CONFIG.posePointRatio * Math.max(pinkyLen, 0.15) && indexLen >= 0.45 && !isOpen;
+  if (isFist && !isOpen && !isPoint) {
+    pose = "fist";
+    confidence = clamp(0.35 + (CONFIG.poseFistSpreadMax - spread) * 0.8, 0.35, 0.85);
+  } else if (isPoint) {
+    pose = "point";
+    confidence = clamp(0.35 + (indexLen - pinkyLen), 0.35, 0.8);
+  } else if (isOpen) {
+    pose = "open";
+    confidence = clamp(0.35 + (spread - CONFIG.poseOpenSpreadMin) * 0.8, 0.35, 0.85);
+  }
+  return {
+    ...empty,
+    pose,
+    openness: spread,
+    confidence,
+    indexTip: parts.index || parts.wrist,
+    wrist: parts.wrist,
+    palmSize: scale * 0.25,
+    score: confidence,
+    source: "pose",
+    curl: {
+      thumb: clamp(thumbLen, 0, 1),
+      index: clamp(indexLen, 0, 1),
+      middle: 0,
+      ring: 0,
+      pinky: clamp(pinkyLen, 0, 1),
+    },
+  };
+}
+
+/** Prefer full hand-landmarker results; fill missing sides from pose keypoints. */
+export function mergeHandSources(mpHands, poseLandmarks, shoulderWidth) {
+  const out = { left: null, right: null, list: [], mpCount: 0, poseFilled: 0 };
+  for (const h of mpHands?.list || []) {
+    out.mpCount += 1;
+    const copy = { ...h, source: h.source || "hand" };
+    out.list.push(copy);
+    if (copy.handedness === "left" && !out.left) out.left = copy;
+    else if (copy.handedness === "right" && !out.right) out.right = copy;
+    else if (!out.left) out.left = copy;
+    else if (!out.right) out.right = copy;
+  }
+  for (const side of ["left", "right"]) {
+    if (out[side] && out[side].pose !== "unknown" && (out[side].confidence || 0) >= 0.35) continue;
+    const parts = poseHandParts(poseLandmarks, side);
+    parts.handedness = side;
+    if (!parts.wrist) continue;
+    const cls = classifyHandFromPose(parts, shoulderWidth);
+    cls.handedness = side;
+    if (!out[side] || (out[side].confidence || 0) < cls.confidence) {
+      if (!out[side]) out.poseFilled += 1;
+      out[side] = cls;
+      out.list = out.list.filter((h) => h.handedness !== side);
+      out.list.push(cls);
+    }
+  }
+  return out;
+}
+
+/** Map a normalised video landmark into a displayed element that uses object-fit: cover. */
+export function coverMap(p, video, el, mirrorX = false) {
+  if (!p || !video || !el) return { x: 0.5, y: 0.5 };
+  const vw = video.videoWidth || 1;
+  const vh = video.videoHeight || 1;
+  const ew = el.clientWidth || 1;
+  const eh = el.clientHeight || 1;
+  const scale = Math.max(ew / vw, eh / vh);
+  const dw = vw * scale;
+  const dh = vh * scale;
+  const ox = (ew - dw) / 2;
+  const oy = (eh - dh) / 2;
+  let x = p.x * dw + ox;
+  const y = p.y * dh + oy;
+  if (mirrorX) x = ew - x;
+  return { x: clamp(x / ew, 0, 1), y: clamp(y / eh, 0, 1) };
+}
+
+/** Scale + jitter a landmark list (for tests of distant, noisy hands). */
+export function scaleLandmarks(landmarks, { scale = 0.25, origin = { x: 0.5, y: 0.45, z: 0 }, jitter = 0, rng = Math.random } = {}) {
+  const o = origin;
+  return (landmarks || []).map((p) => {
+    if (!p) return p;
+    const jx = jitter ? (rng() - 0.5) * 2 * jitter : 0;
+    const jy = jitter ? (rng() - 0.5) * 2 * jitter : 0;
+    const jz = jitter ? (rng() - 0.5) * 2 * jitter : 0;
+    return {
+      x: o.x + (p.x - o.x) * scale + jx,
+      y: o.y + (p.y - o.y) * scale + jy,
+      z: (p.z || 0) * scale + jz,
+      visibility: p.visibility ?? 1,
+    };
+  });
+}
+
+export function cursorSource(hands, body) {
+  const pointing = [hands?.left, hands?.right].filter((h) => h && h.pose === "point");
+  if (pointing.length === 1 && pointing[0].indexTip) {
+    return { tip: pointing[0].indexTip, mode: "point", confidence: pointing[0].confidence, source: pointing[0].source };
+  }
+  // Fallback: the higher (smaller y) visible index/wrist, so a distant arm still moves the cursor
+  const cands = [hands?.left, hands?.right].filter((h) => h && (h.indexTip || h.wrist));
+  if (cands.length) {
+    cands.sort((a, b) => (a.indexTip || a.wrist).y - (b.indexTip || b.wrist).y);
+    const h = cands[0];
+    return { tip: h.indexTip || h.wrist, mode: "wrist", confidence: h.confidence || 0.3, source: h.source || "pose" };
+  }
+  if (body?.rightHand) return { tip: body.rightHand, mode: "pose-wrist", confidence: 0.25, source: "pose" };
+  if (body?.leftHand) return { tip: body.leftHand, mode: "pose-wrist", confidence: 0.25, source: "pose" };
+  return null;
+}
