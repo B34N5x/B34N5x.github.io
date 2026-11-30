@@ -282,7 +282,7 @@ export function poseMatches(step, sample) {
 
 /**
  * Pure guided-mapping machine.
- * phase: idle | hold | gotit | relax | hint | complete
+ * phase: idle | hold | gotit | relax | hint | paused | complete
  */
 export class GuidedMapper {
   constructor(steps = GUIDE_STEPS, cfg = GUIDE) {
@@ -295,6 +295,8 @@ export class GuidedMapper {
     this.phaseAt = 0;
     this.seenPose = false;
     this.results = [];
+    this._pausedPhase = null;
+    this._pausedAt = 0;
   }
 
   get step() {
@@ -304,6 +306,8 @@ export class GuidedMapper {
   start(t) {
     this.index = 0;
     this.results = [];
+    this._pausedPhase = null;
+    this._pausedAt = 0;
     this._enterHold(t);
     return this.snapshot(t);
   }
@@ -314,10 +318,43 @@ export class GuidedMapper {
     this.stepStartedAt = t;
     this.phaseAt = t;
     this.seenPose = false;
+    this._pausedPhase = null;
+    this._pausedAt = 0;
+  }
+
+  pause(t) {
+    if (this.phase === "idle" || this.phase === "complete" || this.phase === "paused") {
+      return this.snapshot(t);
+    }
+    this._pausedPhase = this.phase;
+    this._pausedAt = t;
+    this.phase = "paused";
+    return this.snapshot(t);
+  }
+
+  resume(t) {
+    if (this.phase !== "paused") return this.snapshot(t);
+    const dt = t - (this._pausedAt || t);
+    this.stepStartedAt += dt;
+    this.phaseAt += dt;
+    this.phase = this._pausedPhase || "hold";
+    this._pausedPhase = null;
+    this._pausedAt = 0;
+    return this.snapshot(t);
+  }
+
+  redo(t) {
+    if (this.phase === "idle" || this.phase === "complete") return this.snapshot(t);
+    const last = this.results[this.results.length - 1];
+    if ((this.phase === "gotit" || this.phase === "relax" || this.phase === "paused") && last && last.id === this.step?.id) {
+      this.results.pop();
+    }
+    this._enterHold(t);
+    return this.snapshot(t);
   }
 
   update(t, sample, dt) {
-    if (this.phase === "idle" || this.phase === "complete") return this.snapshot(t);
+    if (this.phase === "idle" || this.phase === "complete" || this.phase === "paused") return this.snapshot(t);
     const step = this.step;
     if (!step) {
       this.phase = "complete";
@@ -407,6 +444,7 @@ export class GuidedMapper {
       index: this.index,
       total: this.steps.length,
       step,
+      nextStep: this.index + 1 < this.steps.length ? this.steps[this.index + 1] : null,
       progress,
       stableMs: this.stableMs,
       results: [...this.results],

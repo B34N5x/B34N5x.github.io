@@ -12,7 +12,7 @@
   <title>MC² by B34N5 · gesture test</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="map-mode">
   <div class="camera-alert" id="camera-alert" hidden role="alert">
     <p id="camera-alert-text">Camera off — motion and gesture controls are OFF. No camera connected.</p>
     <button type="button" class="btn" id="btn-camera-retry">Retry</button>
@@ -21,6 +21,7 @@
   <div class="rotate-hint" id="rotate-hint" hidden>
     <p>Prop this device up, 2–3 metres away, in portrait or landscape, so your whole body fits in the frame.</p>
   </div>
+  <div class="toast" id="control-toast" hidden role="status"></div>
 
   <header class="top">
     <div class="brand">MC² <span>by B34N5</span></div>
@@ -28,16 +29,12 @@
     <span class="badge" id="sys-badge" data-on="0">GESTURES OFF</span>
     <span class="control-badge" id="control-badge" hidden>Controlling: —</span>
     <span class="lock-dot" id="lock-dot" hidden title="Video safety lock">LOCK</span>
+    <button type="button" class="btn ghost more-toggle" id="btn-more" aria-expanded="false" aria-controls="more-drawer">More</button>
   </header>
 
-  <main id="main">
-    <h1 id="page-h">MC² by B34N5</h1>
-    <p class="lede dim">Working name (may change). Camera gesture control test for the DUM-E=MC² device. Preview only — nothing is installed on the Pi. Works in portrait or landscape, on a phone or a tablet.</p>
-    <div class="device-status" id="device-status" data-online="0">
-      <strong>DUM-E=MC² status: offline (test mode)</strong>
-      <span>Controls stay on this page until the device is powered on and connected. Nothing is sent to the Pi.</span>
-    </div>
-    <section class="stage-wrap" aria-label="Camera stage">
+  <main id="main" class="map-shell">
+    <div class="map-layout" id="map-layout">
+      <section class="stage-wrap" aria-label="Camera stage">
       <div class="stage" id="stage">
         <video id="cam" playsinline autoplay muted></video>
         <canvas id="overlay" aria-hidden="true"></canvas>
@@ -59,15 +56,68 @@
           <p class="live-3d-label" id="live-3d-label">none (inactive)</p>
         </div>
       </div>
-      <p class="hint" id="cam-hint">Camera stays on this device and stays a wide full-body view (it never zooms). Video is never sent or saved.</p>
+        <div class="stage-tools">
+          <button type="button" class="btn" id="btn-camera">Start camera</button>
+          <button type="button" class="btn ghost" id="btn-flip">Front / rear</button>
+          <button type="button" class="btn ghost" id="btn-toggle-3d" aria-pressed="false">3D</button>
+        </div>
+      </section>
+
+      <section class="guide-card" id="guide-panel" aria-labelledby="guide-h">
+        <h2 id="guide-h" class="visually-hidden">Map this profile’s gestures</h2>
+        <div class="guide-stage" id="guide-stage">
+          <p class="guide-step-meta" id="guide-step-meta">10 poses</p>
+          <div class="guide-card-row">
+            <div class="guide-art" id="guide-art" aria-hidden="true"></div>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+                <circle cx="60" cy="60" r="52" class="ring-fg" id="guide-ring" pathLength="100"></circle>
+              </svg>
+              <div class="ring-label" id="guide-ring-label">0%</div>
+            </div>
+            <div class="guide-copy">
+              <p class="guide-title" id="guide-title">Ready when you are</p>
+              <p class="guide-got" id="guide-got" hidden>Got it ✓</p>
+              <p class="guide-hint" id="guide-hint">Hold each pose until the ring fills. The next pose starts on its own.</p>
+              <p class="guide-next" id="guide-next">First: Stand still</p>
+            </div>
+          </div>
+          <ol class="guide-summary" id="guide-summary" hidden></ol>
+        </div>
+      </section>
+
+      <p class="status map-status" id="cam-status">Camera is off.</p>
       <p class="shared-line" id="shared-line" hidden>Shared control: 0 people</p>
-      <div class="toast" id="control-toast" hidden role="status"></div>
-      <div class="row cam-row">
-        <button type="button" class="btn" id="btn-camera">Start camera</button>
-        <button type="button" class="btn ghost" id="btn-flip">Front / rear</button>
-        <button type="button" class="btn ghost" id="btn-calib">Show calibration</button>
+      <div class="map-spacer" aria-hidden="true"></div>
+
+      <div class="guide-dock" id="guide-dock">
+        <button type="button" class="btn" id="btn-guide-start">Start mapping</button>
+        <button type="button" class="btn ghost" id="btn-guide-pause" disabled>Pause</button>
+        <button type="button" class="btn ghost" id="btn-guide-redo" disabled>Redo step</button>
+        <button type="button" class="btn ghost" id="btn-guide-skip" disabled>Skip</button>
       </div>
-      <p class="status" id="cam-status">Camera is off.</p>
+    </div>
+  </main>
+
+  <div class="more-drawer" id="more-drawer" hidden>
+    <div class="more-sheet">
+      <div class="more-head">
+        <h2 id="more-h">More</h2>
+        <button type="button" class="btn ghost" id="btn-more-close">Close</button>
+      </div>
+      <h1 id="page-h">MC² by B34N5</h1>
+      <p class="lede dim">Working name (may change). Camera gesture control test for the DUM-E=MC² device. Preview only — nothing is installed on the Pi. Works in portrait or landscape, on a phone or a tablet.</p>
+      <div class="device-status" id="device-status" data-online="0">
+        <strong>DUM-E=MC² status: offline (test mode)</strong>
+        <span>Controls stay on this page until the device is powered on and connected. Nothing is sent to the Pi.</span>
+      </div>
+      <section class="card" id="camera-settings" aria-labelledby="cam-set-h">
+        <h2 id="cam-set-h">Camera and tracking</h2>
+      <p class="hint" id="cam-hint">Camera stays on this device and stays a wide full-body view (it never zooms). Video is never sent or saved.</p>
+        <div class="row cam-row">
+          <button type="button" class="btn ghost" id="btn-calib">Show calibration</button>
+        </div>
       <label class="switch" id="test-mode-wrap">
         <input type="checkbox" id="chk-test-mode">
         <span>Skip toggle (manual test mode only). Sitting, leaning or moving will not turn controls on. Activation is only the both-fists, then open, twice gesture — unless you tick this box.</span>
@@ -141,29 +191,6 @@
         <button type="button" data-posture="sitting">Sitting</button>
       </div>
       <ul class="bind-list" id="bind-list"></ul>
-    </section>
-
-    <section class="card" id="guide-panel" aria-labelledby="guide-h">
-      <h2 id="guide-h">Map this profile’s gestures</h2>
-      <p class="dim">A short guided run first saves a standing and a sitting calibration (and captures body proportions for recognition), then teaches the camera each default pose. Hold the pose shown; the ring fills only while it can see it steadily. When it has enough, you’ll get a clear Got it — then relax, and the next pose starts on its own.</p>
-      <div class="guide-stage" id="guide-stage">
-        <div class="guide-art" id="guide-art" aria-hidden="true"></div>
-        <div class="ring-wrap">
-          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
-            <circle cx="60" cy="60" r="52" class="ring-fg" id="guide-ring" pathLength="100"></circle>
-          </svg>
-          <div class="ring-label" id="guide-ring-label">0%</div>
-        </div>
-        <p class="guide-title" id="guide-title">Ready when you are</p>
-        <p class="guide-got" id="guide-got" hidden>Got it ✓</p>
-        <p class="guide-hint" id="guide-hint"></p>
-      </div>
-      <div class="row">
-        <button type="button" class="btn" id="btn-guide-start">Start mapping</button>
-        <button type="button" class="btn ghost" id="btn-guide-skip" disabled>Skip this pose</button>
-      </div>
-      <ol class="guide-summary" id="guide-summary" hidden></ol>
     </section>
 
     <section class="card" id="targets-panel" aria-labelledby="targets-h">
@@ -347,14 +374,14 @@
       <p class="tiny" id="export-status"></p>
       <div class="log" id="action-log" aria-live="polite"></div>
     </section>
-  </main>
-
-  <footer>
-    <p>Unlisted preview · not linked from b34n5.xyz · camera and pose data stay on this device.</p>
-    <p class="tiny">What’s new: relative (trackpad-style) cursor with acceleration and clutch re-anchor, fingertip One Euro smoothing, gentle 24px snap, camera resolution chosen once at Start (default 640×360, never mid-session), shared-cursor multi-person control, battery saver, offscreen hand-crop precision, camera-off alert.</p>
-    <p>Tracking uses MediaPipe Tasks Vision © Google LLC, licensed under Apache-2.0.</p>
-    <p>© B34N5 2026</p>
-  </footer>
+      <footer>
+        <p>Unlisted preview · not linked from b34n5.xyz · camera and pose data stay on this device.</p>
+        <p class="tiny">What’s new: portrait guided mapping that fits one screen with the camera, a current-pose card, and Start / Pause / Redo / Skip pinned at the bottom. Relative (trackpad-style) cursor, camera resolution chosen once at Start, shared-cursor multi-person control, battery saver, camera-off alert.</p>
+        <p>Tracking uses MediaPipe Tasks Vision © Google LLC, licensed under Apache-2.0.</p>
+        <p>© B34N5 2026</p>
+      </footer>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
