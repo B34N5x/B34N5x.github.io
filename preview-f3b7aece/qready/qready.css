@@ -163,3 +163,20 @@ canvas.qr-herobg{position:absolute;inset:0;width:100%;height:100%;pointer-events
 .qr-pq .qr-rv{position:relative}
 .qr-pq .qr-rv::before{content:"";position:absolute;left:-20px;top:20px;width:10px;height:10px;border-radius:50%;background:#0b1214;border:2px solid var(--accent)}
 @media (prefers-reduced-motion:reduce){.qr-railfill{transform:none}.qr-btn.is-ready:not(:disabled){animation:none}}
+
+
+/* Slow-down warning: calm, high contrast, subtle motion only */
+.qr-slow{margin:18px 0 0;padding:16px 16px 14px;border:1px solid #c9a15a;border-left:6px solid #ffb454;border-radius:12px;background:#1a1408;color:#f6ead0}
+.qr-slow h3{margin:0 0 8px;font-size:1.08rem;line-height:1.35;color:#ffd27a;font-family:var(--mono)}
+.qr-slow p{margin:0 0 10px;color:#f6ead0;font-size:.98rem}
+.qr-slow p:last-of-type{margin-bottom:0}
+.qr-slow-why{margin-top:10px;border-top:1px solid rgba(201,161,90,.35);padding-top:8px}
+.qr-slow-why summary{cursor:pointer;color:#ffd27a;font-weight:600;min-height:44px;display:flex;align-items:center;list-style:none;font-size:.95rem}
+.qr-slow-why summary::-webkit-details-marker{display:none}
+.qr-slow-why summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:10px;flex:none;transition:transform .2s var(--ease)}
+.qr-slow-why[open] summary::before{transform:rotate(45deg)}
+.qr-slow-why summary:hover{color:#ffe8b0}
+.qr-slow-why summary:focus-visible{outline:2px solid #ffd27a;outline-offset:3px;border-radius:4px}
+.qr-slow-why p{margin:6px 0 0;color:#f6ead0}
+.qr-next .qr-slow{margin:0 0 16px}
+@media (prefers-reduced-motion:reduce){.qr-slow-why summary::before{transition:none}}
