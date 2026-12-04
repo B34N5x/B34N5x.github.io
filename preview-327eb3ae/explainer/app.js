@@ -46,8 +46,10 @@
   function applyMotion() {
     document.body.classList.toggle("reduce-motion", reduce);
     if (motionBtn) {
+      const label = reduce ? "Enable motion" : "Reduce motion";
       motionBtn.setAttribute("aria-pressed", String(reduce));
-      motionBtn.textContent = reduce ? "Motion on" : "Reduce motion";
+      motionBtn.textContent = label;
+      motionBtn.setAttribute("title", label);
     }
     if (reduce) {
       cancelAnimationFrame(rainAnimId);
