@@ -24,7 +24,7 @@
 
   // Public sample only — a throwaway Testnet faucet address + a clearly labelled invalid line. Never a seed.
   var SAMPLE_LIST = [
-    "rh7w4w3dTVbGtHof2GrSsaYBzh6hs2uoqh",
+    "rBnigcHMXmXXGENTruUJQeDYAS9xvnbb7F",
     "sample-not-a-real-address"
   ].join("\n");
 

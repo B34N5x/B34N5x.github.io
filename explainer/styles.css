@@ -156,3 +156,21 @@ a.try-cta-secondary:hover{filter:none;background:rgba(61,245,143,.1)}
   .try-cta-row{width:100%;margin-top:8px}
   a.try-cta{width:auto}
 }
+
+
+/* Keep the site header and the Explainer scene bar from occupying the same row */
+:root{--site-top:58px}
+header.top,.top{
+  background:rgba(7,9,11,.94);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line, rgba(46,230,208,.22));
+}
+.topbar{
+  top:var(--site-top);
+  margin-top:var(--site-top);
+  background:rgba(5,7,8,.94);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  z-index:30;
+}
