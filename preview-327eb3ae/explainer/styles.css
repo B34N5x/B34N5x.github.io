@@ -158,7 +158,7 @@ a.try-cta-secondary:hover{filter:none;background:rgba(61,245,143,.1)}
 }
 
 
-/* Preview: keep the site header and the Explainer scene bar from occupying the same row */
+/* Keep the site header and the Explainer scene bar from occupying the same row */
 :root{--site-top:58px}
 header.top,.top{
   background:rgba(7,9,11,.94);
