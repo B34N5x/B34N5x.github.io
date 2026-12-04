@@ -11,7 +11,7 @@
 <meta name="description" content="Free, read-only check of which keys on an XRP Ledger account are public, with plain-English next steps. Runs in your browser.">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="stylesheet" href="/assets/style.css?v=40">
-<link rel="stylesheet" href="qready.css?v=1">
+<link rel="stylesheet" href="qready.css?v=2">
 <link rel="stylesheet" href="/shared/tips.css">
 </head>
 <body class="qr" data-network="mainnet">
@@ -47,6 +47,15 @@
       <div class="qr-actions">
         <button type="submit" id="qr-go" class="qr-btn">Start the scan</button>
       </div>
+      <aside class="qr-slow" id="qr-slow-start" role="note" aria-labelledby="qr-slow-start-h">
+        <h3 id="qr-slow-start-h">Stop. Don’t touch your wallet settings unless you know how.</h3>
+        <p>There is nothing to do on Mainnet today, because quantum-safe keys aren’t live yet. Changing keys or switching off your master key the wrong way can lock you out of your funds forever.</p>
+        <p>If you’re unsure, leave your wallet as it is and keep your seed safe offline. Never follow “quantum migration” links or DMs, and never share your seed.</p>
+        <details class="qr-slow-why">
+          <summary>Why can I get locked out?</summary>
+          <p>If you switch off your master key without a working, backed-up regular key or signer list, nobody can sign for your account, and no one can recover it.</p>
+        </details>
+      </aside>
       <p class="qr-small">By using this you agree to the <a href="https://b34n5.xyz/terms/">Terms</a> (not advice, no liability). Lookups go to public XRPL servers, which can see the address you ask about. Nothing is stored by this site.</p>
     </form>
   </section>
@@ -142,7 +151,7 @@
 <script src="/assets/vendor/xrpl-4.7.0.min.js"></script>
 <script src="/shared/lib/motion.js"></script>
 <script src="qready-engine.js?v=1"></script>
-<script src="qready.js?v=1"></script>
+<script src="qready.js?v=2"></script>
 <script src="/shared/qrcode.js"></script>
 <script src="/shared/tips.js"></script>
 </body>

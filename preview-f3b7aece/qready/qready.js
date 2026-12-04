@@ -174,10 +174,10 @@
       text: "No exposed key turned up in the part we read, but that does not prove it is safe. Very busy accounts have long histories and public servers limit how much one visit can read." };
     if (r.locked) return { cls: "bad", tag: "Warning", title: "No key can sign for this account.", text: "The master key is switched off and there is no regular key or signer list. Nobody, including the owner, can send from it." };
     if (b === "EXPOSED_MASTER_ACTIVE") return hasRK
-      ? { cls: "warn", tag: "Ready to rotate", title: "Your main key is public, and you already have a regular key.", text: "That is the right set-up for swapping keys later. Test the regular key, back it up, then decide whether to switch the master key off." }
-      : { cls: "warn", tag: "Consider a backup key", title: "Your main key is public and there is no regular key yet.", text: "A regular key lets you swap signing keys later without changing your address." };
-    if (b === "EXPOSED_REGULAR_KEY") return { cls: "warn", tag: "Ready to rotate", title: "Your regular key is public.", text: "You can swap it for a new regular key without changing your address. The new one stays hidden until it signs." };
-    if (b === "EXPOSED_QUORUM_REACHED") return { cls: "warn", tag: "Review your signers", title: "Enough of your multi-sign keys are public to approve transactions.", text: "Consider replacing the exposed signers in your signer list." };
+      ? { cls: "warn", tag: "Ready to rotate", title: "Your main key is public, and you already have a regular key.", text: "That is the right set-up for swapping keys later, only if you know how; otherwise do nothing. If you do go ahead, test the regular key, back it up, then decide whether to switch the master key off." }
+      : { cls: "warn", tag: "Consider a backup key", title: "Your main key is public and there is no regular key yet.", text: "A regular key lets you swap signing keys later without changing your address, only if you know how; otherwise do nothing." };
+    if (b === "EXPOSED_REGULAR_KEY") return { cls: "warn", tag: "Ready to rotate", title: "Your regular key is public.", text: "You can swap it for a new regular key without changing your address, only if you know how; otherwise do nothing. The new one stays hidden until it signs." };
+    if (b === "EXPOSED_QUORUM_REACHED") return { cls: "warn", tag: "Review your signers", title: "Enough of your multi-sign keys are public to approve transactions.", text: "Consider replacing the exposed signers in your signer list, only if you know how; otherwise do nothing." };
     if (b === "SAFE_NEVER_SIGNED") return { cls: "good", tag: "Good", title: "Nothing is exposed yet.", text: "This account has never signed a transaction, so its public key is not on the ledger. Its first outgoing transaction will reveal the key it signs with." };
     return { cls: "good", tag: "Good", title: "No key that can sign is public right now.", text: "That can change the moment a transaction is signed, because signing puts the key on the ledger." };
   }
@@ -247,19 +247,36 @@
     return t;
   }
 
+  function slowWarning(id) {
+    var aside = el("aside", "qr-slow");
+    aside.setAttribute("role", "note");
+    aside.setAttribute("aria-labelledby", id);
+    var h = el("h3", null, "Stop. Don\u2019t touch your wallet settings unless you know how.");
+    h.id = id;
+    aside.append(h);
+    aside.append(el("p", null, "There is nothing to do on Mainnet today, because quantum-safe keys aren\u2019t live yet. Changing keys or switching off your master key the wrong way can lock you out of your funds forever."));
+    aside.append(el("p", null, "If you\u2019re unsure, leave your wallet as it is and keep your seed safe offline. Never follow \u201Cquantum migration\u201D links or DMs, and never share your seed."));
+    var d = el("details", "qr-slow-why"), sum = el("summary", null, "Why can I get locked out?");
+    d.append(sum, el("p", null, "If you switch off your master key without a working, backed-up regular key or signer list, nobody can sign for your account, and no one can recover it."));
+    aside.append(d);
+    return aside;
+  }
+
   function nextSteps(r) {
+    var wrap = el("div");
+    wrap.append(slowWarning("qr-slow-result-h"));
     var box = el("div"), h = el("h3", null, "What you can do"), ol = el("ol");
     function li(txt) { ol.append(el("li", null, txt)); }
-    if (!r.regularKey && !r.locked) li("A regular key lets you swap signing keys later without changing your address. Set one in your own wallet, such as Xaman.");
-    if (r.regularKey) li("Test your regular key with a small transaction and keep a safe backup of it. Only then think about switching the master key off.");
-    if (r.bucket === "EXPOSED_QUORUM_REACHED") li("Replace the exposed signers in your signer list, using your own wallet.");
-    if (r.bucket === "SAFE_NEVER_SIGNED") li("Plan ahead: your first outgoing transaction reveals the key that signs it. A regular key lets you swap that key afterwards.");
+    if (!r.regularKey && !r.locked) li("A regular key lets you swap signing keys later without changing your address. Set one in your own wallet, such as Xaman, only if you know how; otherwise do nothing.");
+    if (r.regularKey) li("If you know how, test your regular key with a small transaction and keep a safe backup of it. Only then think about switching the master key off. If you\u2019re unsure, do nothing.");
+    if (r.bucket === "EXPOSED_QUORUM_REACHED") li("If you know how, replace the exposed signers in your signer list using your own wallet; otherwise do nothing.");
+    if (r.bucket === "SAFE_NEVER_SIGNED") li("Plan ahead only if you know how: your first outgoing transaction reveals the key that signs it. A regular key lets you swap that key afterwards. If you\u2019re unsure, leave the account as it is.");
     li("Never share your seed or secret key with anyone. This page never asks for one.");
     li("Ignore anyone offering a \u201Cquantum migration\u201D that asks for your seed or for XRP. It is a scam.");
     box.append(h, ol);
     var n1 = el("p", "qr-note", "Rotating keys today only moves you to another classical key (Ed25519 or secp256k1). It hides the old key, but any key is public once it signs. Real quantum protection needs a post-quantum amendment, and none is live on Mainnet yet.");
     var n2 = el("p", "qr-note", "Before you switch the master key off, test a working regular key and back it up. If the master is off and the regular key is lost, nobody can sign for the account again.");
-    var wrap = el("div"); wrap.append(box, n1, n2);
+    wrap.append(box, n1, n2);
     return wrap;
   }
 
