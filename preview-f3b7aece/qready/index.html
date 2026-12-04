@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src wss://xrplcluster.com wss://s2.ripple.com wss://s1.ripple.com wss://s.altnet.rippletest.net:51233 wss://testnet.xrpl-labs.com; font-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07090b">
+<title>QREADY Quantum-Ready Check - B34N5x</title>
+<meta name="description" content="Free, read-only check of which keys on an XRP Ledger account are public, with plain-English next steps. Runs in your browser.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/assets/style.css?v=40">
+<link rel="stylesheet" href="qready.css?v=1">
+<link rel="stylesheet" href="/shared/tips.css">
+</head>
+<body class="qr" data-network="mainnet">
+<div class="qr-progress" id="qr-progress" aria-hidden="true"></div>
+<header><div class="wrap"><nav><a class="brand" href="https://b34n5.xyz/" title="B34N5x home">B34N5x</a><a href="https://b34n5.xyz/">Home</a><a href="https://b34n5.xyz/tools/">Tools</a>
+    <a href="https://b34n5.xyz/tracer/">Tracer</a><a href="https://b34n5.xyz/checker/">Checker</a><a href="https://b34n5.xyz/security/">Security</a></nav></div></header>
+<div id="netbanner" class="netbanner mainnet"><div class="wrap"><strong id="netbanner-text">Mainnet: real XRP, read-only, never enter a seed.</strong></div></div>
+
+<main class="wrap qr-main" id="main">
+  <div class="hero qr-hero">
+    <h1>QREADY</h1>
+    <p>A quantum-ready check for any XRP address. See which keys are already public on the ledger, in plain words.</p>
+  </div>
+
+  <ol class="qr-steps" id="qr-steps" aria-label="Progress">
+    <li class="is-active" data-step="1"><span class="qr-dot">1</span><span class="qr-steplabel">Paste</span></li>
+    <li data-step="2"><span class="qr-dot">2</span><span class="qr-steplabel">Scan</span></li>
+    <li data-step="3"><span class="qr-dot">3</span><span class="qr-steplabel">Results</span></li>
+  </ol>
+
+  <section class="qr-panel" id="qr-s1" aria-labelledby="qr-s1-title">
+    <h2 id="qr-s1-title">Paste an address</h2>
+    <p class="qr-lead">Only a public address is needed (it starts with “r”). Never type a seed or secret key here or anywhere else.</p>
+    <form id="qr-form" autocomplete="off" novalidate>
+      <fieldset class="qr-net">
+        <legend>Network</legend>
+        <label class="qr-seg"><input type="radio" name="net" value="mainnet" checked><span>Mainnet</span></label>
+        <label class="qr-seg"><input type="radio" name="net" value="testnet"><span>Testnet</span></label>
+      </fieldset>
+      <label for="qr-addr">XRP address</label>
+      <input type="text" id="qr-addr" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="r…" aria-describedby="qr-err">
+      <p id="qr-err" class="qr-err" role="alert" hidden></p>
+      <div class="qr-actions">
+        <button type="submit" id="qr-go" class="qr-btn">Start the scan</button>
+      </div>
+      <p class="qr-small">By using this you agree to the <a href="https://b34n5.xyz/terms/">Terms</a> (not advice, no liability). Lookups go to public XRPL servers, which can see the address you ask about. Nothing is stored by this site.</p>
+    </form>
+  </section>
+
+  <section class="qr-panel" id="qr-s2" aria-labelledby="qr-s2-title" hidden>
+    <h2 id="qr-s2-title">Scanning the ledger</h2>
+    <p class="qr-lead" id="qr-scan-text" role="status" aria-live="polite">Starting…</p>
+    <div class="qr-bar" aria-hidden="true"><span id="qr-bar-fill"></span></div>
+    <ul class="qr-chips" id="qr-chips">
+      <li data-st="account"><span class="qr-tick" aria-hidden="true"></span>Account</li>
+      <li data-st="signers"><span class="qr-tick" aria-hidden="true"></span>Signer list</li>
+      <li data-st="history"><span class="qr-tick" aria-hidden="true"></span>Signing history</li>
+      <li data-st="paths"><span class="qr-tick" aria-hidden="true"></span>Key paths</li>
+    </ul>
+  </section>
+
+  <section class="qr-panel" id="qr-s3" aria-labelledby="qr-s3-title" hidden>
+    <h2 id="qr-s3-title" tabindex="-1">Your results</h2>
+    <p class="qr-addrline" id="qr-r-addr"></p>
+    <div class="qr-verdict" id="qr-verdict" role="status"></div>
+    <p class="qr-hint">Tap a tile to see what it means.</p>
+    <div class="qr-tiles" id="qr-tiles"></div>
+    <div class="qr-next" id="qr-next"></div>
+    <div class="qr-actions">
+      <button type="button" id="qr-again" class="qr-btn qr-btn-ghost">Check another address</button>
+    </div>
+  </section>
+
+  <section class="qr-panel qr-viz" id="qr-viz" aria-labelledby="qr-viz-title">
+    <h2 id="qr-viz-title">Exposed or safe?</h2>
+    <p class="qr-lead">An XRP address is a fingerprint of a key, not the key itself. The public key only reaches the ledger when that key signs something. Tap through the three stories.</p>
+    <div class="qr-tabs" role="tablist" aria-label="Key stories">
+      <button type="button" role="tab" id="qr-tab-1" aria-controls="qr-scene" aria-selected="true" data-scene="receive">Only received</button>
+      <button type="button" role="tab" id="qr-tab-2" aria-controls="qr-scene" aria-selected="false" data-scene="signed">Sent once</button>
+      <button type="button" role="tab" id="qr-tab-3" aria-controls="qr-scene" aria-selected="false" data-scene="rotated">Rotated and off</button>
+    </div>
+    <div class="qr-scene" id="qr-scene" role="tabpanel" aria-labelledby="qr-tab-1" data-scene="receive">
+      <div class="qr-box qr-wallet"><span class="qr-boxlabel">Your wallet</span><span class="qr-key" id="qr-key-a"><i></i><b>Key A</b></span><span class="qr-key qr-key-b" id="qr-key-b"><i></i><b>Key B</b></span></div>
+      <div class="qr-arrow" aria-hidden="true"><span></span></div>
+      <div class="qr-box qr-ledger"><span class="qr-boxlabel">The public ledger</span><span class="qr-fp">Address = fingerprint of a key</span><span class="qr-slot" id="qr-slot"><em>public key shown here</em></span></div>
+    </div>
+    <p class="qr-scene-text" id="qr-scene-text" aria-live="polite"></p>
+  </section>
+
+  <section class="qr-panel qr-pq" id="qr-pq" aria-labelledby="qr-pq-title">
+    <h2 id="qr-pq-title">What is post-quantum?</h2>
+    <div class="qr-rv">
+      <h3>The worry</h3>
+      <p>Today’s XRPL signatures (Ed25519 and secp256k1) could in theory be broken by a large enough quantum computer. Nobody can say when, or if. A public key already on the ledger could then be used to work out its private key.</p>
+    </div>
+    <div class="qr-rv">
+      <h3>The idea</h3>
+      <p>Post-quantum signatures are new designs built to resist that kind of attack. One example is ML-DSA, a US NIST standard (FIPS 204). The XRPL Foundation is testing it, alongside other options, on AlphaNet, a test network.</p>
+    </div>
+    <div class="qr-rv">
+      <h3>The catch: they are much bigger</h3>
+      <p>Sizes in bytes for ML-DSA-44 compared with Ed25519, before any XRPL encoding.</p>
+      <div class="qr-sizes" id="qr-sizes">
+        <div class="qr-size"><span class="qr-sizename">Public key, Ed25519 (today)</span><span class="qr-sizebar" data-b="32"><u></u></span><span class="qr-sizeval">32 B</span></div>
+        <div class="qr-size"><span class="qr-sizename">Public key, ML-DSA-44</span><span class="qr-sizebar big" data-b="1312"><u></u></span><span class="qr-sizeval">1,312 B</span></div>
+        <div class="qr-size"><span class="qr-sizename">Signature, Ed25519 (today)</span><span class="qr-sizebar" data-b="64"><u></u></span><span class="qr-sizeval">64 B</span></div>
+        <div class="qr-size"><span class="qr-sizename">Signature, ML-DSA-44</span><span class="qr-sizebar big" data-b="2420"><u></u></span><span class="qr-sizeval">2,420 B</span></div>
+      </div>
+    </div>
+    <div class="qr-rv qr-callout">
+      <h3>Is it live?</h3>
+      <p><strong>Not on Mainnet.</strong> Post-quantum signing is being tested on test networks only. It would need a new amendment, which XRPL validators would have to approve first. So nothing you do today makes an account quantum-safe.</p>
+    </div>
+  </section>
+
+  <section class="qr-panel qr-credit" aria-labelledby="qr-credit-title">
+    <h2 id="qr-credit-title">How the check works</h2>
+    <p>An account counts as <strong>exposed</strong> if any signing path that works today has its public key on the ledger:</p>
+    <ol>
+      <li>The master key has signed a transaction and has not been switched off.</li>
+      <li>A regular key is set, and that key has signed a transaction.</li>
+      <li>The multi-sign signers whose keys are public add up to the quorum or more.</li>
+    </ol>
+    <p>It counts as <strong>not exposed</strong> if every working path is hidden, or the account has never signed anything. This follows the method published by <a href="https://github.com/xVet/xrpl-quantum-exposure-dataset" rel="noopener noreferrer">Vet’s XRPL quantum exposure dataset</a>. This page is written independently and uses none of that project’s code or data.</p>
+    <p>Limits: a key can also be exposed in places this page does not look. For very busy accounts it reads only the newest part of the history and says so when that is not enough.</p>
+    <p>Further reading: <a href="https://pages.xrpl.foundation/quantum-key-rotation/" rel="noopener noreferrer">XRPL Foundation: quantum key rotation</a> · <a href="https://pages.xrpl.foundation/quantum-migration/" rel="noopener noreferrer">quantum-safe signatures compared</a></p>
+  </section>
+</main>
+
+<footer class="qr-footer">
+  <div class="wrap">
+    <p class="qr-foot-links"><a href="https://b34n5.xyz/checker/">Balance checkers</a> · <a href="https://b34n5.xyz/LICENSE">Licence (Apache-2.0)</a> · <a href="https://b34n5.xyz/terms/">Terms</a> · <a href="https://b34n5.xyz/privacy/">Privacy</a></p>
+    <p>General information only, not financial advice. Read-only: no keys, no seeds, no signing. Not affiliated with Ripple or the XRPL Foundation.</p>
+  </div>
+  <p class="disc">© B34N5 2026. All rights reserved.</p>
+</footer>
+
+<script src="/assets/vendor/xrpl-4.7.0.min.js"></script>
+<script src="/shared/lib/motion.js"></script>
+<script src="qready-engine.js?v=1"></script>
+<script src="qready.js?v=1"></script>
+<script src="/shared/qrcode.js"></script>
+<script src="/shared/tips.js"></script>
+</body>
+</html>
