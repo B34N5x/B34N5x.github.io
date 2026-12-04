@@ -37,14 +37,34 @@
   const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
   /* ---------- reduced motion ---------- */
+  const MOTION_KEY = "b34n5-reduce-motion";
+  function readMotionPref() {
+    try {
+      const saved = localStorage.getItem(MOTION_KEY);
+      if (saved === "on") return true;
+      if (saved === "off") return false;
+    } catch (err) {
+      /* storage blocked or unavailable */
+    }
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function writeMotionPref(reduceOn) {
+    try {
+      localStorage.setItem(MOTION_KEY, reduceOn ? "on" : "off");
+    } catch (err) {
+      /* storage blocked or unavailable */
+    }
+  }
   const motionBtn = $("#motion-toggle");
-  let reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reduce = readMotionPref();
   let netAnimId = 0;
   let rainAnimId = 0;
 
   let rainReady = false;
   function applyMotion() {
     document.body.classList.toggle("reduce-motion", reduce);
+    document.documentElement.classList.toggle("reduce-motion", reduce);
+    document.documentElement.classList.toggle("motion-on", !reduce);
     if (motionBtn) {
       const label = reduce ? "Enable motion" : "Reduce motion";
       motionBtn.setAttribute("aria-pressed", String(reduce));
@@ -62,6 +82,7 @@
   applyMotion();
   motionBtn?.addEventListener("click", () => {
     reduce = !reduce;
+    writeMotionPref(reduce);
     applyMotion();
   });
 

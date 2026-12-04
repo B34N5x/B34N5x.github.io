@@ -10,6 +10,9 @@ html{scroll-behavior:smooth}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;overflow-x:hidden}
 body.reduce-motion *{animation:none!important;transition:none!important}
 body.reduce-motion{scroll-behavior:auto}
+html.reduce-motion{scroll-behavior:auto}
+html.reduce-motion,html.reduce-motion *{animation:none!important;transition:none!important}
+html.reduce-motion body{scroll-behavior:auto}
 .skip{position:absolute;left:-999px;top:0;background:var(--green);color:#03140b;padding:8px 12px;z-index:100}
 .skip:focus{left:8px;top:8px}
 a{color:var(--link)}
@@ -134,14 +137,14 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
   .net-stage{height:280px}
 }
 @media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  .ledger-pulse,.hero-orb,.ledger-block,.amend-detail,.feat-detail{animation:none}
-  .scene[data-scene]{opacity:1;transform:none;transition:none}
-  .myth-inner,.feat-card,.tick-btn,.myth-card{transition:none}
+  html:not(.motion-on){scroll-behavior:auto}
+  html:not(.motion-on) .ledger-pulse,html:not(.motion-on) .hero-orb,html:not(.motion-on) .ledger-block,html:not(.motion-on) .amend-detail,html:not(.motion-on) .feat-detail{animation:none}
+  html:not(.motion-on) .scene[data-scene]{opacity:1;transform:none;transition:none}
+  html:not(.motion-on) .myth-inner,html:not(.motion-on) .feat-card,html:not(.motion-on) .tick-btn,html:not(.motion-on) .myth-card{transition:none}
 }
-body.reduce-motion .ledger-pulse{animation:none}
-body.reduce-motion .ledger-block{animation:none}
-body.reduce-motion .amend-bar{transition:none}
+body.reduce-motion .ledger-pulse,html.reduce-motion .ledger-pulse{animation:none}
+body.reduce-motion .ledger-block,html.reduce-motion .ledger-block{animation:none}
+body.reduce-motion .amend-bar,html.reduce-motion .amend-bar{transition:none}
 
 /* Come try it out */
 .try-cta-row{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:28px}
