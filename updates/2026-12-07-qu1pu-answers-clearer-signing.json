@@ -1,0 +1,6 @@
+{
+  "date": "2026-12-07",
+  "version": "0.3.23",
+  "title": "QU1PU answers and clearer signing",
+  "summary": "Escrow questions route to the matching official answer; destination-tag checks fail closed; signing button labels match what the tools do; answers cite official xrpl.org docs only."
+}

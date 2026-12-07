@@ -750,7 +750,7 @@ function updateSkin(t, dt) {
     panel.append(drop);
     if (!mine.length) {
       const hint = document.createElement('p'); hint.className = 'nftpick-hint';
-      hint.textContent = 'Sign in with Xaman (top-right) to list NFTs from your own wallet. Nothing is stored — cleared on reload.';
+      hint.textContent = 'Use Load my NFTs (top-right) and paste a public wallet address to list your NFTs. Nothing is stored — cleared on reload.';
       panel.append(hint);
     } else {
       // Touch-friendly horizontal strip (412 + desktop) + vertical wrap grid

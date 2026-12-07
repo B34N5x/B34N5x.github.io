@@ -1,8 +1,8 @@
 // (c) 2026 B34N5x. All rights reserved. Third-party code under its own licence (see credits.txt).
-// Step 14: read-only "Sign in with Xaman" (Testnet). Address lives in a JS variable ONLY (no localStorage/sessionStorage/IndexedDB/cookies).
+// Step 14: read-only NFT look-up (button "Load my NFTs"; Xaman sign-in path only runs if a sign-in server exists) (Testnet). Address lives in a JS variable ONLY (no localStorage/sessionStorage/IndexedDB/cookies).
 // Address lookup: read-only account_nfts on Testnet + Mainnet (xrplcluster, fallback s1.ripple) in parallel; memory only, no signing, no tx.
 // Never signs anything except the server-created SignIn payload. No seeds, no keys, no funds.
-import { applyCollectionAvatar } from './main.js?v=104'; // same URL as index.html so it's one module instance
+import { applyCollectionAvatar } from './main.js?v=105'; // same URL as index.html so it's one module instance
 const WS = 'wss://s.altnet.rippletest.net:51233', MAINNET = ['wss://xrplcluster.com', 'wss://s1.ripple.com'];
 const DEMO_ADDR = 'rDEMOxTestnetB34N5notReal000000'; // fake, display only
 let address = null; // memory only; gone on reload
@@ -137,7 +137,7 @@ async function fetchAllNfts(addr) {
   return all;
 }
 async function done(addr, demo, held) { flashSkin();
-  $('walletInfo').textContent = ''; address = addr; $('walletBtn').textContent = `${demo ? 'DEMO ' : ''}${addr.slice(0, 6)}…${addr.slice(-4)} (sign out)`;
+  $('walletInfo').textContent = ''; address = addr; $('walletBtn').textContent = `${demo ? 'DEMO ' : ''}${addr.slice(0, 6)}…${addr.slice(-4)} (clear)`;
   if (demo) {
     const items = await matches([], true);
     status(`${items.length} demo skin${items.length === 1 ? '' : 's'} ready`);
@@ -183,7 +183,7 @@ async function validAddr(a) { // XRPL classic address: ripple base58 + version b
 async function signIn() {
   if (!address && $('walletInfo').innerHTML) { $('walletInfo').innerHTML = ''; return; } // second tap closes the card
   clearTimeout(fadeInfo.t); $('walletInfo').style.opacity = 1;
-  if (address) { address = null; window.__walletItems = []; window.dispatchEvent(new Event('walletitems')); $('walletBtn').textContent = 'Sign in with Xaman'; $('walletInfo').textContent = ''; return; }
+  if (address) { address = null; window.__walletItems = []; window.dispatchEvent(new Event('walletitems')); $('walletBtn').textContent = 'Load my NFTs'; $('walletInfo').textContent = ''; return; }
   let r = null; try { r = await (await fetch('api/signin', { method: 'POST' })).json(); } catch { /* static hosting: no server */ }
   if (!r || r.demo || !r.uuid) return demoChoice();
   if (!safeUrl(r.link)) return demoChoice();
@@ -218,7 +218,7 @@ async function lookup(a) { // read-only public search on both networks in parall
   sp.remove(); status(`Mainnet: ${m.length} · Testnet: ${tnet.length} NFT${all.length === 1 ? '' : 's'} found`, all.length ? ul : null);
 }
 function demoChoice() { // no LOBBY_XAMAN keys: demo or a pasted Testnet address (read-only, memory only)
-  $('walletInfo').innerHTML = '<div class="gcard wpick">Xaman sign-in is not set up yet.<br><input id="waddr" placeholder="Enter address" aria-label="Enter address"><button id="wgo" type="button">Look up</button><button id="wdemo" type="button">Try demo</button></div>';
+  $('walletInfo').innerHTML = '<div class="gcard wpick">No wallet sign-in here. Paste a public address to look up its NFTs (read-only), or try the demo.<br><input id="waddr" placeholder="Enter address" aria-label="Enter address"><button id="wgo" type="button">Look up</button><button id="wdemo" type="button">Try demo</button></div>';
   $('wdemo').onclick = () => done(DEMO_ADDR, true);
   $('wgo').onclick = async () => { const a = $('waddr').value.trim(); if (await validAddr(a)) lookup(a); else $('waddr').value = '', $('waddr').placeholder = 'Not a valid XRPL address'; };
 }

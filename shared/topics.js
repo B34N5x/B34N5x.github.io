@@ -9,7 +9,7 @@
         id: "keys",
         title: "Cryptographic keys",
         kicker: "From official docs",
-        reminder: "Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign in Xaman yourself.",
+        reminder: "Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign with Xaman yourself.",
         slides: [
           {
             id: "overview",
@@ -47,7 +47,7 @@
             ]
           }
         ],
-        body: "The XRP Ledger supports two cryptographic signing algorithms: secp256k1 (ECDSA using the elliptic curve secp256k1) and ed25519 (EdDSA using the elliptic curve Ed25519). secp256k1 is the same scheme Bitcoin uses, and the XRP Ledger uses these key types by default. Ed25519 is also supported; official docs describe it as a newer algorithm with better performance and other convenient properties. Official docs do not rank one key type over the other. Different tools have different defaults: many client libraries (such as xrpl.js) use Ed25519 as the default, but xrpld’s wallet_propose command uses secp256k1 as the default, so the same seed can produce a different address unless the algorithm is specified.\n\nYou can tell an Ed25519 public key because xrpld prefixes it with the byte 0xED, so both types of public key are 33 bytes. Official docs also record that seed values in the XRP Ledger’s base58 format start with s; that describes the seed encoding in general.\n\nAs with other cryptographic algorithms, use a standard, well-known, publicly-audited implementation whenever possible — official docs mention OpenSSL’s implementations of core Ed25519 and secp256k1 functions. Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign in Xaman yourself.",
+        body: "The XRP Ledger supports two cryptographic signing algorithms: secp256k1 (ECDSA using the elliptic curve secp256k1) and ed25519 (EdDSA using the elliptic curve Ed25519). secp256k1 is the same scheme Bitcoin uses, and the XRP Ledger uses these key types by default. Ed25519 is also supported; official docs describe it as a newer algorithm with better performance and other convenient properties. Official docs do not rank one key type over the other. Different tools have different defaults: many client libraries (such as xrpl.js) use Ed25519 as the default, but xrpld’s wallet_propose command uses secp256k1 as the default, so the same seed can produce a different address unless the algorithm is specified.\n\nYou can tell an Ed25519 public key because xrpld prefixes it with the byte 0xED, so both types of public key are 33 bytes. Official docs also record that seed values in the XRP Ledger’s base58 format start with s; that describes the seed encoding in general.\n\nAs with other cryptographic algorithms, use a standard, well-known, publicly-audited implementation whenever possible — official docs mention OpenSSL’s implementations of core Ed25519 and secp256k1 functions. Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign with Xaman yourself.",
         sources: [
           { href: "https://xrpl.org/docs/concepts/accounts/cryptographic-keys", label: "Cryptographic Keys" },
           { href: "https://xrpl.org/docs/references/protocol/data-types/base58-encodings", label: "base58 Encodings" }
@@ -60,7 +60,7 @@
         title: "QU1PU Escrow",
         kicker: "Guided assistant",
         blurb: "Draft an XRPL escrow in plain English. You review every field, then you sign in your own wallet. QU1PU never asks for your seed and never signs for you.",
-        intro: "This tile covers XRPL escrow — locking XRP until a time or condition, then finishing or cancelling it. Ask a question below, or use the guided assistant to draft a transaction. You sign in Xaman yourself.",
+        intro: "This tile covers XRPL escrow — locking XRP until a time or condition, then finishing or cancelling it. Ask a question below, or use the guided assistant to draft a transaction. You sign with Xaman yourself.",
         educationOnly: false,
         assistant: {
           src: "escrow/?embed=1",

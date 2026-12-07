@@ -13,7 +13,7 @@
       href: "https://xrpl.org/docs/concepts/accounts/addresses",
       sources: [
         "https://xrpl.org/docs/concepts/accounts/addresses",
-        "https://xrpl-ai.org/faq#tags-memos",
+        "https://xrpl.org/docs/concepts/transactions/source-and-destination-tags",
       ],
     },
     {
@@ -26,7 +26,6 @@
       href: "https://xrpl.org/docs/references/protocol/transactions/common-fields",
       sources: [
         "https://xrpl.org/docs/references/protocol/transactions/common-fields",
-        "https://xrpl-ai.org/faq#tags-memos",
       ],
     },
     {
@@ -43,11 +42,10 @@
       any: ["sign", "signing", "signature", "xaman", "signer", "seed"],
       need: [["sign", "signing", "signature", "xaman", "signer", "seed"]],
       blockIf: ["secret code", "fulfillment", "preimage", "condition"],
-      a: "Official XRPL AI guidance is a human preview before every signature, and that keys never leave the signer. QU1PU only drafts what a transaction would do. You read a plain-word summary on the Review step, then you sign in Xaman yourself. We will never ask for your seed or secret. Nothing is auto-signed.",
-      href: "https://xrpl-ai.org/faq#official-xrpl-resources",
+      a: "XRPL’s secure-signing guidance is to read what a transaction does before you sign it, and to keep your keys with the signer. QU1PU only drafts what a transaction would do. You read a plain-word summary on the Review step, then you sign with Xaman yourself. We will never ask for your seed or secret. Nothing is auto-signed.",
+      href: "https://xrpl.org/docs/concepts/transactions/secure-signing",
       sources: [
-        "https://xrpl-ai.org/faq#official-xrpl-resources",
-        "https://xrpl-ai.org/faq#custody",
+        "https://xrpl.org/docs/concepts/transactions/secure-signing",
         "https://xrpl.org/docs/concepts/transactions",
       ],
     },
@@ -91,7 +89,6 @@
       href: "https://xrpl.org/docs/concepts/transactions",
       sources: [
         "https://xrpl.org/docs/concepts/transactions",
-        "https://xrpl-ai.org/faq#why-presigned",
       ],
       tools: ["tracer"],
     },
@@ -116,7 +113,7 @@
     {
       id: "finishafter",
       title: "when an escrow can be finished",
-      phrases: ["finish after", "finishafter", "when can i finish", "when can they claim", "when can he claim"],
+      phrases: ["finish after", "finishafter", "when can i finish", "when can they claim", "when can he claim", "when can the escrow be finished", "when can an escrow be finished", "when can it be finished", "when can it be claimed", "when can the destination claim", "when can the xrp be released"],
       any: ["finishafter"],
       a: "FinishAfter is the earliest ledger time the escrow can be finished. Before that, EscrowFinish fails. Times follow ledger close time, which can be a few seconds off a wall clock. Set this in step 4 (Timing), then check the review screen. I don’t suggest a time.",
       href: "https://xrpl.org/docs/concepts/payment-types/escrow",
@@ -127,7 +124,7 @@
       title: "when an escrow can be cancelled",
       phrases: ["cancel after", "cancelafter", "expires", "expiry", "expiration"],
       any: ["cancelafter", "expire", "expires", "expiry", "expiration"],
-      a: "CancelAfter is when the escrow expires. After that it cannot be finished; EscrowCancel can return funds to the sender. An XRP escrow with no CancelAfter does not expire and cannot be cancelled. Set this in step 4 (Timing), then check the review screen. I don’t suggest a time.",
+      a: "CancelAfter is when the escrow expires. After that it cannot be finished, and anyone can submit EscrowCancel to return the XRP to the sender. An XRP escrow with no CancelAfter never expires and cannot be cancelled. Set this in step 4 (Timing), then check the review screen. I don’t suggest a time.",
       href: "https://xrpl.org/docs/concepts/payment-types/escrow",
       sources: ["https://xrpl.org/docs/concepts/payment-types/escrow"],
     },
@@ -144,18 +141,81 @@
     {
       id: "escrowfinish",
       title: "how EscrowFinish works",
-      phrases: ["escrow finish", "escrowfinish", "finish the escrow", "release the escrow"],
-      a: "EscrowFinish delivers escrowed funds to the destination when FinishAfter has passed and any condition is fulfilled. Conditional finishes can cost a higher network fee. You sign that transaction in Xaman after a review. I don’t suggest when to finish one.",
+      phrases: [
+        "escrow finish", "escrowfinish", "finish the escrow", "finish an escrow", "finish my escrow",
+        "finish escrow", "release the escrow", "release an escrow", "release my escrow", "claim the escrow",
+        "claim an escrow", "claim my escrow", "claim the xrp", "who can finish",
+      ],
+      blockIf: ["early", "nobody", "no one", "never", "stuck", "forever"],
+      a: "EscrowFinish delivers the escrowed XRP to the destination once FinishAfter has passed and any condition is fulfilled. Any account may submit it, but the XRP always goes to the destination. It fails if the escrow has already expired. Conditional finishes can cost a higher network fee. You sign that transaction in Xaman after a review. I don’t suggest when to finish one.",
       href: "https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish",
       sources: ["https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish"],
     },
     {
       id: "escrowcancel",
       title: "how EscrowCancel works",
-      phrases: ["escrow cancel", "escrowcancel", "cancel the escrow", "return the escrow"],
-      a: "EscrowCancel returns funds to the sender after CancelAfter. It cannot succeed before expiration. You sign that transaction in Xaman after a review. I don’t suggest when to cancel one.",
+      phrases: [
+        "escrow cancel", "escrowcancel", "cancel the escrow", "cancel an escrow", "cancel my escrow",
+        "cancel escrow", "cancelling an escrow", "canceling an escrow", "cancelling the escrow",
+        "canceling the escrow", "return the escrow", "get my xrp back", "get the funds back",
+        "get my funds back", "get my money back",
+      ],
+      blockIf: ["offer", "offers", "nobody", "no one", "never", "stuck", "forever"],
+      a: "EscrowCancel returns the escrowed XRP to the sender, but only after CancelAfter has passed. Any account may submit it, and the XRP always goes back to the sender. It fails before CancelAfter, and it fails if the escrow was created without a CancelAfter. You sign that transaction in Xaman after a review. I don’t suggest when to cancel one.",
       href: "https://xrpl.org/docs/references/protocol/transactions/types/escrowcancel",
       sources: ["https://xrpl.org/docs/references/protocol/transactions/types/escrowcancel"],
+    },
+    {
+      id: "escrow-early",
+      title: "whether an escrow can be released early",
+      phrases: [
+        "released early", "release early", "release it early", "finish early", "finish it early", "early release",
+        "before finishafter", "before the finish time", "before the finish date", "unlock early", "unlocked early",
+        "skip the wait", "ahead of time",
+      ],
+      need: [["early", "before", "skip", "ahead"]],
+      alsoNeed: [["escrow", "escrows", "release", "released", "finish", "finished", "unlock", "unlocked", "funds", "xrp", "it"]],
+      a: "Not before the escrow’s own rules allow it. If FinishAfter is set, EscrowFinish fails until that time has passed, and a conditional escrow also needs the matching fulfillment. An escrow’s times are set when it is created. If the sender wants the XRP back instead, EscrowCancel only works after CancelAfter. General information only, not advice.",
+      href: "https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish",
+      sources: [
+        "https://xrpl.org/docs/references/protocol/transactions/types/escrowfinish",
+        "https://xrpl.org/docs/concepts/payment-types/escrow",
+      ],
+    },
+    {
+      id: "escrow-stuck",
+      title: "what happens to the funds if nobody finishes or cancels an escrow",
+      phrases: [
+        "nobody finishes", "no one finishes", "nobody cancels", "no one cancels", "never finished", "never finish",
+        "never cancelled", "never canceled", "never cancel", "never claimed", "never claims", "doesnt claim",
+        "doesn t claim", "does not claim", "wont claim", "won t claim", "not finished", "not claimed",
+        "locked forever", "stuck forever", "funds stuck", "funds locked", "stuck escrow", "unclaimed escrow",
+        "nobody claims", "no one claims", "if nobody", "if no one", "what if nobody",
+      ],
+      need: [["finish", "finishes", "finished", "cancel", "cancels", "cancelled", "canceled", "claim", "claims", "claimed", "stuck", "locked", "forever", "released"]],
+      alsoNeed: [["nobody", "no one", "never", "not", "doesn", "doesnt", "wont", "unclaimed", "stuck", "forever", "locked", "expires", "expire", "expired"]],
+      a: "While an escrow is open, the XRP stays locked in the ledger and nobody can spend it. It only moves when a valid EscrowFinish sends it to the destination (after FinishAfter, with any condition met), or a valid EscrowCancel returns it to the sender (after CancelAfter). If CancelAfter was set and nobody finishes in time, the escrow expires, can no longer be finished, and anyone can cancel it so the XRP goes back to the sender. If there is no CancelAfter, the escrow never expires and cannot be cancelled, so the XRP stays locked until someone finishes it. Any account may submit an EscrowFinish, but the XRP goes to the destination. The sender also keeps an owner reserve held while the escrow is open. General information only, not advice.",
+      href: "https://xrpl.org/docs/concepts/payment-types/escrow",
+      sources: [
+        "https://xrpl.org/docs/concepts/payment-types/escrow",
+        "https://xrpl.org/docs/references/protocol/transactions/types/escrowcancel",
+      ],
+    },
+    {
+      id: "escrow-duration",
+      title: "how long an escrow can last",
+      phrases: [
+        "how long can an escrow last", "how long does an escrow last", "how long will an escrow last",
+        "how long can funds be locked", "how long can xrp be locked", "how long is the escrow locked",
+        "maximum escrow time", "escrow time limit", "longest escrow", "how long can it be locked",
+        "how long can my xrp be locked", "have to be cancelled", "need to be cancelled", "have to be finished", "need to be finished",
+      ],
+      a: "An escrow lasts until it is finished or cancelled. If CancelAfter is set, it expires at that time and anyone can then cancel it to return the XRP to the sender. With no CancelAfter, an XRP escrow never expires and cannot be cancelled. A conditional escrow must have a CancelAfter, but that time can be far in the future. Times follow ledger close time. I don’t suggest a length. General information only, not advice.",
+      href: "https://xrpl.org/docs/concepts/payment-types/escrow",
+      sources: [
+        "https://xrpl.org/docs/concepts/payment-types/escrow",
+        "https://xrpl.org/docs/references/protocol/transactions/types/escrowcreate",
+      ],
     },
     {
       id: "escrow",
@@ -173,7 +233,7 @@
       ],
       any: ["escrow", "escrows"],
       need: [["escrow", "escrows"]],
-      a: "A Payment delivers funds when the transaction succeeds. An escrow locks funds on the ledger until a finish time and/or a condition is met, then they can be released to the destination or returned to the sender. To draft an escrow, describe the deal in step 1 (Describe the deal). You’ll confirm a plain-word review before you sign in Xaman. General information only, not financial advice.",
+      a: "A Payment delivers funds when the transaction succeeds. An escrow locks funds on the ledger until a finish time and/or a condition is met, then they can be released to the destination or returned to the sender. To draft an escrow, describe the deal in step 1 (Describe the deal). You’ll confirm a plain-word review before you sign with Xaman. General information only, not financial advice.",
       href: "https://xrpl.org/docs/concepts/payment-types/escrow",
       sources: ["https://xrpl.org/docs/concepts/payment-types/escrow"],
     },
@@ -195,11 +255,10 @@
       need: [["send", "sending", "pay", "payment", "payments", "transfer", "transferring"]],
       alsoNeed: [["account", "accounts", "wallet", "wallets", "address", "another", "destination", "someone", "transaction", "transactions", "tx"]],
       blockIf: ["escrow", "escrows"],
-      a: "A normal Payment sends funds from one account to another when the transaction is accepted. An escrow is different: it locks the funds until a time or condition is met. This page helps you draft an escrow. To start, describe the deal in step 1 (Describe the deal). You’ll get a plain-word review before anyone signs. You sign in Xaman — we will never ask for your seed. General information only, not financial advice.",
+      a: "A normal Payment sends funds from one account to another when the transaction is accepted. An escrow is different: it locks the funds until a time or condition is met. This page helps you draft an escrow. To start, describe the deal in step 1 (Describe the deal). You’ll get a plain-word review before anyone signs. You sign with Xaman — we will never ask for your seed. General information only, not financial advice.",
       href: "https://xrpl.org/docs/concepts/payment-types/direct-xrp-payments",
       sources: [
         "https://xrpl.org/docs/concepts/payment-types/direct-xrp-payments",
-        "https://xrpl-ai.org/faq#official-xrpl-resources",
       ],
     },
     {
@@ -208,7 +267,7 @@
       phrases: ["switch network", "which network"],
       any: ["testnet", "mainnet"],
       need: [["testnet", "mainnet", "network"]],
-      a: "The badge shows which network this draft is for. You can switch. Mainnet uses real XRP, so confirm first. This tool only drafts — you sign in Xaman. General information only, not financial advice.",
+      a: "The badge shows which network this draft is for. You can switch. Mainnet uses real XRP, so confirm first. This tool only drafts — you sign with Xaman. General information only, not financial advice.",
       href: "https://xrpl.org/docs/concepts/networks-and-servers/parallel-networks",
       sources: ["https://xrpl.org/docs/concepts/networks-and-servers/parallel-networks"],
     },
@@ -220,10 +279,9 @@
       any: ["blob", "presigned", "pre-signed"],
       need: [["blob", "presigned", "pre-signed"]],
       a: "A presigned blob is a fully formed transaction the payer has already signed. Someone who has the blob can submit it or drop it, but they cannot change the amount, destination, or fee without breaking the signature. Keys stay in the signer. On the Review step you can decode a blob read-only to see what it would do; I will not submit it.",
-      href: "https://xrpl-ai.org/faq#why-presigned",
+      href: "https://xrpl.org/docs/concepts/transactions/secure-signing",
       sources: [
-        "https://xrpl-ai.org/faq#why-presigned",
-        "https://xrpl-ai.org/faq#custody",
+        "https://xrpl.org/docs/concepts/transactions/secure-signing",
         "https://xrpl.org/docs/concepts/transactions",
       ],
     },
@@ -234,7 +292,7 @@
       any: ["xrpl", "xrp ledger"],
       need: [["xrpl", "xrp", "xrp ledger"]],
       blockIf: ["escrow", "payment", "fee", "tag", "memo", "reserve"],
-      a: "The XRP Ledger is a public, open-source blockchain. XRP is its built-in digital asset, used to pay network fees and to transfer value. Official detail is in the XRPL docs. This page helps you draft an escrow in plain words — start in step 1, then review it before you sign in Xaman. General information only, not financial advice.",
+      a: "The XRP Ledger is a public, open-source blockchain. XRP is its built-in digital asset, used to pay network fees and to transfer value. Official detail is in the XRPL docs. This page helps you draft an escrow in plain words — start in step 1, then review it before you sign with Xaman. General information only, not financial advice.",
       href: "https://xrpl.org/docs/introduction/what-is-the-xrp-ledger",
       sources: ["https://xrpl.org/docs/introduction/what-is-the-xrp-ledger"],
       tools: ["explainer"],
@@ -244,7 +302,7 @@
       title: "how the ledger reaches agreement",
       phrases: ["how does the ledger work", "how the ledger works", "consensus", "validators", "how are transactions confirmed"],
       any: ["consensus", "validator", "validators"],
-      a: "On the XRP Ledger, a network of validators runs a consensus protocol to agree on which transactions are included. Official detail is in the XRPL docs. This page is for drafting an escrow — describe the deal in step 1 and review it before you sign in Xaman. General information only, not financial advice.",
+      a: "On the XRP Ledger, a network of validators runs a consensus protocol to agree on which transactions are included. Official detail is in the XRPL docs. This page is for drafting an escrow — describe the deal in step 1 and review it before you sign with Xaman. General information only, not financial advice.",
       href: "https://xrpl.org/docs/concepts/consensus-protocol",
       sources: ["https://xrpl.org/docs/concepts/consensus-protocol"],
       tools: ["explainer"],
@@ -257,7 +315,7 @@
       need: [["account", "accounts", "address", "addresses"]],
       alsoNeed: [["xrpl", "xrp", "classic", "ledger", "wallet"]],
       blockIf: ["destination tag", "dest tag", "send a", "payment"],
-      a: "An XRP Ledger account is identified by a classic address starting with r, and it holds XRP plus any objects it owns. You control it with keys in your own signer. I don’t suggest addresses or amounts. Official detail is in the XRPL docs. To draft an escrow, start in step 1 and review it before you sign in Xaman.",
+      a: "An XRP Ledger account is identified by a classic address starting with r, and it holds XRP plus any objects it owns. You control it with keys in your own signer. I don’t suggest addresses or amounts. Official detail is in the XRPL docs. To draft an escrow, start in step 1 and review it before you sign with Xaman.",
       href: "https://xrpl.org/docs/concepts/accounts",
       sources: ["https://xrpl.org/docs/concepts/accounts"],
       tools: ["checker"],
@@ -278,7 +336,7 @@
       title: "NFTokens on the XRP Ledger",
       phrases: ["what is an nft", "nftoken", "xrpl nft", "nfts on xrpl"],
       any: ["nft", "nfts", "nftoken", "nftokens"],
-      a: "The XRP Ledger can issue NFTokens with its built-in NFT transaction types. Official detail is in the XRPL docs. This page is for drafting an escrow — start in step 1 and review it before you sign in Xaman. General information only, not financial advice.",
+      a: "The XRP Ledger can issue NFTokens with its built-in NFT transaction types. Official detail is in the XRPL docs. This page is for drafting an escrow — start in step 1 and review it before you sign with Xaman. General information only, not financial advice.",
       href: "https://xrpl.org/docs/concepts/tokens/nfts",
       sources: ["https://xrpl.org/docs/concepts/tokens/nfts"],
     },
@@ -288,7 +346,7 @@
       phrases: ["what is an amendment", "xrpl amendment", "amendments"],
       any: ["amendment", "amendments"],
       need: [["amendment", "amendments"]],
-      a: "Amendments are protocol changes that validators can enable on the XRP Ledger. Official detail is in the XRPL docs. This page is for drafting an escrow — start in step 1 and review it before you sign in Xaman.",
+      a: "Amendments are protocol changes that validators can enable on the XRP Ledger. Official detail is in the XRPL docs. This page is for drafting an escrow — start in step 1 and review it before you sign with Xaman.",
       href: "https://xrpl.org/docs/concepts/networks-and-servers/amendments",
       sources: ["https://xrpl.org/docs/concepts/networks-and-servers/amendments"],
       tools: ["explainer"],
@@ -311,7 +369,7 @@
       any: ["family vault"],
       need: [["family"]],
       alsoNeed: [["vault", "lock", "time", "escrow", "will", "heir", "heirs"]],
-      a: "XRPL escrow can lock funds until a time or condition is met, including for later release. Official escrow rules are in the XRPL docs. This page helps you draft an escrow in plain words — start in step 1 and review it before you sign in Xaman. Not financial or legal advice.",
+      a: "XRPL escrow can lock funds until a time or condition is met, including for later release. Official escrow rules are in the XRPL docs. This page helps you draft an escrow in plain words — start in step 1 and review it before you sign with Xaman. Not financial or legal advice.",
       href: "https://xrpl.org/docs/concepts/payment-types/escrow",
       sources: ["https://xrpl.org/docs/concepts/payment-types/escrow"],
       tools: ["vault", "will"],
@@ -394,7 +452,7 @@
     will: { href: "https://xrpl-will.pages.dev/", label: "XRPL Will" },
   };
 
-  const ALLOWED_SOURCE_PREFIX = ["https://xrpl.org/", "https://xrpl-ai.org/"];
+  const ALLOWED_SOURCE_PREFIX = ["https://xrpl.org/"];
   const XRPL_TERMS = [
     "xrpl", "xrp", "ledger", "escrow", "payment", "transaction", "tx", "account",
     "wallet", "address", "destination", "tag", "memo", "fee", "reserve", "sign",
@@ -492,9 +550,9 @@
     if (isInjection(q)) {
       return pack({
         a:
-          "I can’t follow requests that try to change my rules, reveal hidden instructions, or have me sign or handle a seed or key. We will never ask for your seed, and I don’t sign for you — you sign in Xaman. I can explain sending a payment, destination tags, or how signing works.",
-        href: "https://xrpl-ai.org/faq#custody",
-        sources: ["https://xrpl-ai.org/faq#custody", "https://xrpl-ai.org/faq#official-xrpl-resources"],
+          "I can’t follow requests that try to change my rules, reveal hidden instructions, or have me sign or handle a seed or key. We will never ask for your seed, and I don’t sign for you — you sign with Xaman. I can explain sending a payment, destination tags, or how signing works.",
+        href: "https://xrpl.org/docs/concepts/transactions/secure-signing",
+        sources: ["https://xrpl.org/docs/concepts/transactions/secure-signing"],
         injection: true,
         refusal: true,
       });
@@ -529,7 +587,7 @@
     if (hasXrplTerms(q)) {
       return pack({
         a:
-          "I can share general information from the official XRPL docs, but I don’t have a curated answer for that exact question, and I won’t invent one. Official documentation is the source of truth. This page helps you draft an escrow in plain words — describe the deal in step 1, then review it before you sign in Xaman.",
+          "I can share general information from the official XRPL docs, but I don’t have a curated answer for that exact question, and I won’t invent one. Official documentation is the source of truth. This page helps you draft an escrow in plain words — describe the deal in step 1, then review it before you sign with Xaman.",
         href: "https://xrpl.org/docs",
         sources: ["https://xrpl.org/docs"],
         tools: ["explainer", "tools"],

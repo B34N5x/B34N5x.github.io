@@ -35,7 +35,6 @@
     } catch (_) {}
     return [
       "https://xrpl.org/",
-      "https://xrpl-ai.org/",
       "https://help.xaman.app/",
       "https://ripple.com/",
       "https://www.xrpl.foundation/"

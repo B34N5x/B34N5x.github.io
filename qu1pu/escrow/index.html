@@ -28,7 +28,7 @@
   <main class="wrap">
     <section class="hero" aria-label="Introduction">
       <h1>Escrow assistant</h1>
-      <p class="lede">I’ll walk you through each step. You can go <strong>Back</strong>, jump via the rail, or <strong>Ask a question</strong> anytime. You sign in Xaman — keys never leave your signer.</p>
+      <p class="lede">I’ll walk you through each step. You can go <strong>Back</strong>, jump via the rail, or <strong>Ask a question</strong> anytime. You sign with Xaman — keys never leave your signer.</p>
       <p class="seed-line" role="note">We will never ask for your seed.</p>
       <span class="badge">General information only · not financial advice</span>
       <span class="badge warn">Never paste a seed or secret key</span>
@@ -131,9 +131,9 @@
           <div class="field-grid" id="field-grid"></div>
           <label class="check-row confirm-row" for="review-confirm">
             <input type="checkbox" id="review-confirm">
-            I have read this summary. I will sign in Xaman myself.
+            I have read this summary. I will sign with Xaman myself.
           </label>
-          <p class="dim tiny" id="review-gate-note">Confirm above to continue to Sign. Nothing is sent until you sign in Xaman.</p>
+          <p class="dim tiny" id="review-gate-note">Confirm above to continue to Sign. Nothing is sent until you sign with Xaman.</p>
           <div class="blob-panel mt">
             <h3 class="mono">Inspect a signed blob (read-only)</h3>
             <p class="dim tiny">Paste a presigned transaction blob (hex) or JSON. This only shows what it would do. It is never submitted.</p>
@@ -150,7 +150,7 @@
 
         <div class="step" data-step="6" id="step-6" hidden>
           <h2>7 · Sign</h2>
-          <p class="seed-line" role="note">We will never ask for your seed. You sign in Xaman yourself — QU1PU does not sign.</p>
+          <p class="seed-line" role="note">We will never ask for your seed. You sign with Xaman yourself — QU1PU does not sign.</p>
           <div class="tabs" role="tablist">
             <button type="button" class="ghost active" data-tab="create" role="tab" aria-selected="true">EscrowCreate</button>
             <button type="button" class="ghost" data-tab="finish" role="tab">EscrowFinish</button>
@@ -159,9 +159,9 @@
           <pre class="json" id="tx-json">{}</pre>
           <div class="row">
             <button type="button" class="btn" id="copy-json">Copy transaction JSON</button>
-            <button type="button" class="btn primary" id="xaman-btn" disabled aria-disabled="true">Sign in Xaman</button>
+            <button type="button" class="btn primary" id="xaman-btn" disabled aria-disabled="true">Send to Xaman to sign</button>
           </div>
-          <div class="qr-box" id="xaman-box">Confirm the review summary, then sign in Xaman yourself. You can also copy the transaction JSON. QU1PU never asks for your seed and never signs for you.</div>
+          <div class="qr-box" id="xaman-box">Confirm the review summary, then sign with Xaman yourself. You can also copy the transaction JSON. QU1PU never asks for your seed and never signs for you.</div>
           <div class="demo-example" id="demo-example-sign" hidden>
             <h3 class="mono">Example testnet result</h3>
             <p class="dim tiny">Past practice run — shown as example only. This walkthrough does not sign or open Xaman.</p>
@@ -169,8 +169,8 @@
             · <a id="demo-link-finish" href="https://testnet.xrpl.org/transactions/177E74F6673BE8939BFD7C6CF5C0A2D95A2A8F40612F82AE866D83949D6B1E0D" rel="noopener" target="_blank">EscrowFinish tx</a></p>
           </div>
           <div class="demo-panel mt">
-            <h3 class="mono">Practice note</h3>
-            <p class="dim tiny">QU1PU does not sign for you. After you confirm the review, sign in Xaman yourself, or copy the transaction JSON.</p>
+            <h3 class="mono">How signing works</h3>
+            <p class="dim tiny">QU1PU does not sign for you. After you confirm the review, use Send to Xaman to sign and approve it in the Xaman app yourself, or copy the transaction JSON. The TESTNET badge means practice funds; mainnet uses real XRP.</p>
           </div>
         </div>
 
@@ -218,11 +218,11 @@
   <script src="lib/xrpl-3.0.0.min.js"></script>
   <script src="crypto-cond.js"></script>
   <script src="parser.js"></script>
-  <script src="tx-decode.js"></script>
-  <script src="faq.js"></script>
-  <script src="/shared/topics.js?v=2"></script>
-  <script src="/shared/qu1pu-docs.js?v=3"></script>
+  <script src="tx-decode.js?v=4"></script>
+  <script src="faq.js?v=4"></script>
+  <script src="/shared/topics.js?v=3"></script>
+  <script src="/shared/qu1pu-docs.js?v=4"></script>
   <script src="embed.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

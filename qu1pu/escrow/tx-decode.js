@@ -162,6 +162,9 @@
     const warnings = [];
     const type = tx?.TransactionType;
     const needsDest = type === "Payment" || type === "EscrowCreate";
+    if (needsDest && tx.Destination && opts.destUnverified) {
+      warnings.push("Couldn’t verify whether this destination needs a destination tag. Check with the recipient before you sign.");
+    }
     if (needsDest && tx.Destination && (tx.DestinationTag == null || tx.DestinationTag === "")) {
       if (opts.requireDest) {
         warnings.push("This destination is marked as needing a destination tag, and none is set.");
@@ -215,7 +218,7 @@
       return "Memo " + (i + 1) + ": " + (parts.join(", ") || "empty") + ".";
     });
     memos.forEach((m) => lines.push(m));
-    lines.push("QU1PU does not sign. You review this, then sign in Xaman yourself. We will never ask for your seed.");
+    lines.push("QU1PU does not sign. You review this, then sign with Xaman yourself. We will never ask for your seed.");
     return {
       type,
       typeLine,

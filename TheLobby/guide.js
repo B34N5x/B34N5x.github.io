@@ -2,7 +2,7 @@
 // NFT demo is a mock (sample address/tiles only). Whole card is draggable (no Drag button); position persists in localStorage (coords only).
 const $ = id => document.getElementById(id);
 const STEPS = [
-  { t: 'Use your NFT as a skin', b: 'Tap the glowing "Sign in with Xaman" button and type an XRPL wallet address. We only look, nothing is saved.', el: 'walletBtn', mock: 'addr' },
+  { t: 'Use your NFT as a skin', b: 'Tap the glowing "Load my NFTs" button and type an XRPL wallet address. We only look, nothing is saved.', el: 'walletBtn', mock: 'addr' },
   { t: 'Wait for the search', b: 'Wait a few seconds while the lookup checks Mainnet and Testnet.', el: 'walletBtn', mock: 'wait' },
   { t: 'Open Skin', b: 'Tap the glowing Skin button.', el: 'skintag' },
   { t: 'Pick My NFTs', b: 'Choose "My NFTs" in the list.', el: 'skintag', mock: 'mine' },

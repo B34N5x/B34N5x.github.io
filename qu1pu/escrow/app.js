@@ -319,7 +319,7 @@
     }
     if (/preview-/i.test(u)) return false;
     if (ALLOWED_LINK_HOSTS[u] || ALLOWED_LINK_HOSTS[u.replace(/#.*$/, "")]) return true;
-    if (u.startsWith("https://xrpl.org/") || u.startsWith("https://xrpl-ai.org/") || u.startsWith("https://help.xaman.app/") || u.startsWith("https://ripple.com/") || u.startsWith("https://www.xrpl.foundation/")) return true;
+    if (u.startsWith("https://xrpl.org/") || u.startsWith("https://help.xaman.app/") || u.startsWith("https://ripple.com/") || u.startsWith("https://www.xrpl.foundation/")) return true;
     return false;
   }
 
@@ -544,6 +544,7 @@
     model.parsedNotes = ["example testnet data"];
     model.amountEntered = String(DEMO_EXAMPLE.amountXrp);
     model.destRequiresTag = null;
+    model.destTagCheckFailed = false;
     model.reviewConfirmed = false;
     lastCondition = null;
     $("#deal-input").value = DEMO_EXAMPLE.deal;
@@ -783,8 +784,8 @@
     const note = $("#review-gate-note");
     if (!note) return;
     note.textContent = model.reviewConfirmed
-      ? "Summary confirmed. You can continue to Sign — you will sign in Xaman yourself."
-      : "Confirm above to continue to Sign. Nothing is sent until you sign in Xaman.";
+      ? "Summary confirmed. You can continue to Sign — you will sign with Xaman yourself."
+      : "Confirm above to continue to Sign. Nothing is sent until you sign with Xaman.";
     syncXamanButton();
   }
 
@@ -841,8 +842,8 @@
       "Set how much XRP to lock. Shown as drops in the transaction (1 XRP = 1,000,000 drops).",
       "Pick FinishAfter and CancelAfter. Without CancelAfter, a time escrow may never be cancellable.",
       "Optional secret code (PREIMAGE-SHA-256). Only enable if you can safely store the fulfillment.",
-      "Read the plain-word summary, check memos and tags, then confirm you will sign in Xaman yourself. We will never ask for your seed.",
-      "Confirm the review, then sign in Xaman yourself. You can also copy the transaction JSON. QU1PU never asks for your seed and never signs for you.",
+      "Read the plain-word summary, check memos and tags, then confirm you will sign with Xaman yourself. We will never ask for your seed.",
+      "Confirm the review, then sign with Xaman yourself. You can also copy the transaction JSON. QU1PU never asks for your seed and never signs for you.",
       "Look up open escrows on an address (read-only). Finish/Cancel skeletons are on Sign.",
     ];
     await assistantSay(lines[n] || "Continue when ready.");
@@ -885,7 +886,7 @@
       renderReview();
       if (!model.reviewConfirmed) {
         setPresence("warn");
-        await assistantSay("Please read the plain-word summary and confirm that you will sign in Xaman yourself.", { warn: true });
+        await assistantSay("Please read the plain-word summary and confirm that you will sign with Xaman yourself.", { warn: true });
         return false;
       }
       return true;
@@ -986,6 +987,8 @@
       const c = await ensureClient();
       const info = await c.request({ command: "account_info", account: model.destination, ledger_index: "validated" });
       const flags = info.result.account_data.Flags || 0;
+      model.destTagCheckFailed = false;
+      model.warnings = (model.warnings || []).filter((w) => w.indexOf("Couldn’t verify whether this destination") !== 0);
       if (flags & 0x00020000) {
         model.destRequiresTag = true;
         if (model.destinationTag == null) {
@@ -1000,9 +1003,20 @@
         $("#parties-note").textContent = "Destination does not require a tag.";
       }
     } catch (e) {
+      // Fail closed: a failed lookup is never treated as "no tag needed".
       model.destRequiresTag = null;
-      $("#parties-note").textContent = "Could not fetch account_info (unfunded/offline) — continue carefully.";
-      await assistantSay("I couldn’t read destination flags online. You can continue, but double-check the tag.");
+      model.destTagCheckFailed = true;
+      const unverified = "Couldn’t verify whether this destination needs a destination tag (the account lookup failed).";
+      if (model.destinationTag == null && model.destCheckAckFor !== model.destination) {
+        model.destCheckAckFor = model.destination;
+        $("#parties-note").textContent = unverified + " Press Next again to continue without the check, or add a tag first.";
+        await assistantSay(unverified + " Nothing is confirmed. If this address belongs to an exchange or service, check with them whether a tag is needed. Press Next again to continue anyway.", { warn: true });
+        setPresence("warn");
+        return false;
+      }
+      $("#parties-note").textContent = unverified + " Continuing without the check.";
+      await assistantSay(unverified + " Double-check the tag before you sign.", { warn: true });
+      setPresence("warn");
     }
     return true;
   }
@@ -1149,7 +1163,7 @@
     const tx = currentDraftTx();
     const amountEntered = model.amountEntered || (model.amountXrp != null ? String(model.amountXrp) : "");
     const summary = window.TxDecode
-      ? window.TxDecode.summarizeTx(tx, { amountEntered, requireDest: model.destRequiresTag === true })
+      ? window.TxDecode.summarizeTx(tx, { amountEntered, requireDest: model.destRequiresTag === true, destUnverified: model.destTagCheckFailed === true })
       : { lines: [], warnings: [] };
     (summary.warnings || []).forEach((w) => warns.push(w));
     model.warnings = [...new Set([...(model.warnings || []), ...warns])];
@@ -1368,7 +1382,7 @@
     const on = !!model.reviewConfirmed && !xamanBusy;
     btn.disabled = !on;
     btn.setAttribute("aria-disabled", on ? "false" : "true");
-    if (!xamanBusy) btn.textContent = "Sign in Xaman";
+    if (!xamanBusy) btn.textContent = "Send to Xaman to sign";
   }
   function stopXamanPoll() {
     if (xamanTimer) {
@@ -1387,7 +1401,7 @@
     if (data.qr && isXamanHttps(data.qr)) {
       const img = document.createElement("img");
       img.src = data.qr;
-      img.alt = "QR code to sign in Xaman";
+      img.alt = "QR code to sign with Xaman";
       img.width = 200;
       img.height = 200;
       box.appendChild(img);
@@ -1402,7 +1416,7 @@
     }
     const st = document.createElement("p");
     st.id = "xaman-status";
-    st.textContent = "Waiting for you to sign in Xaman…";
+    st.textContent = "Waiting for you to sign with Xaman…";
     box.appendChild(st);
   }
   function setXamanStatus(msg) {
@@ -1423,8 +1437,8 @@
     const p = document.createElement("p");
     if (state.signed) {
       p.textContent = state.txid
-        ? "Signed in Xaman. Transaction id: " + state.txid
-        : "Signed in Xaman.";
+        ? "Signed with Xaman. Transaction id: " + state.txid
+        : "Signed with Xaman.";
       box.appendChild(p);
       if (state.txid) {
         const a = document.createElement("a");
@@ -1434,7 +1448,7 @@
         a.textContent = "View on explorer";
         box.appendChild(a);
       }
-      assistantSay("Signed in Xaman. Nothing was signed by QU1PU.");
+      assistantSay("Signed with Xaman. Nothing was signed by QU1PU.");
       return;
     }
     if (state.expired && !state.resolved) {
@@ -1468,7 +1482,7 @@
   }
   $("#xaman-btn").addEventListener("click", async () => {
     if (!model.reviewConfirmed) {
-      setXamanText("Confirm the review summary first. You sign in Xaman yourself — nothing is auto-signed.");
+      setXamanText("Confirm the review summary first. You sign with Xaman yourself — nothing is auto-signed.");
       await assistantSay("Please confirm the review summary before signing in Xaman.", { warn: true });
       return;
     }
@@ -1504,7 +1518,7 @@
       if (!uuid || !isXamanHttps(link) || !isXamanHttps(qr)) throw new Error("bad");
       showXamanRequest({ link, qr });
       if (isMobileSign()) window.open(link, "_blank", "noopener,noreferrer");
-      await assistantSay("Sign in Xaman yourself. QU1PU never asks for your seed and never signs for you.");
+      await assistantSay("Sign with Xaman yourself. QU1PU never asks for your seed and never signs for you.");
       pollXaman(uuid);
     } catch {
       xamanBusy = false;
@@ -1717,7 +1731,7 @@
     el.hidden = Number(el.dataset.step) !== 0;
   });
   maybeShowDemoHint();
-  assistantSay("Hi — I’m QU1PU, named after the Inca knotted-string ledger. We will never ask for your seed. You review a plain-word summary, then you sign in Xaman. Step 1: describe the escrow deal.");
+  assistantSay("Hi — I’m QU1PU, named after the Inca knotted-string ledger. We will never ask for your seed. You review a plain-word summary, then you sign with Xaman. Step 1: describe the escrow deal.");
 
   window.__escrowWizard = { goStep, get step() { return step; }, get model() { return model; }, setPresence, renderReview, currentDraftTx };
   window.__escrowDemo = {

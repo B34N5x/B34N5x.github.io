@@ -6,7 +6,6 @@
   const B = 0.75;
   const ALLOWED_SOURCE = [
     "https://xrpl.org/",
-    "https://xrpl-ai.org/",
     "https://help.xaman.app/",
     "https://ripple.com/",
     "https://www.xrpl.foundation/",
@@ -209,7 +208,6 @@
       if (titleToks.length && overlap === titleToks.length) score += 2.2;
       else if (overlap >= 2) score += 1.1;
       if (basic && String(doc.u || "").indexOf("https://xrpl.org/docs/concepts/") === 0) score += 3.5;
-      if (basic && /xrpl-ai\.org/.test(doc.u || "")) score -= 2.2;
       if (basic && (doc.s || "") === doc.t) score += 1.6;
       scored.push({ score, doc });
     }
@@ -453,7 +451,6 @@
     "https://xrpl.org/docs/concepts/accounts/cryptographic-keys",
     "https://xrpl.org/docs/concepts/transactions/secure-signing",
     "https://xrpl.org/docs/concepts/transactions/source-and-destination-tags",
-    "https://xrpl-ai.org/faq#custody",
     "https://help.xaman.app/app/getting-started-with-xaman/self-custody-101-staying-safe-with-xaman",
     "https://help.xaman.app/app/learning-more-about-xaman/official-communication-channels",
     "https://help.xaman.app/app/learning-more-about-xaman/ive-lost-my-account-secret",
@@ -661,7 +658,7 @@
       "Different tools have different defaults: many client libraries (such as xrpl.js) use Ed25519 as the default, but xrpld’s wallet_propose command uses secp256k1 as the default, so the same seed can produce a different address unless the algorithm is specified. " +
       "You can tell an Ed25519 public key because xrpld prefixes it with the byte 0xED, so both types of public key are 33 bytes. Official docs also record that seed values in the XRP Ledger’s base58 format start with s; that describes the seed encoding in general. " +
       "As with other cryptographic algorithms, use a standard, well-known, publicly-audited implementation whenever possible — official docs mention OpenSSL’s implementations of core Ed25519 and secp256k1 functions. " +
-      "Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign in Xaman yourself.";
+      "Your keys and seeds never leave your wallet. QU1PU never asks for them. You sign with Xaman yourself.";
     return pack(text, KEYS_SOURCES, [], { curated: "keys" });
   }
 

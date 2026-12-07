@@ -13,7 +13,6 @@
   const GUIDE = previewHubBase();
   const ALLOWED_SOURCE = [
     "https://xrpl.org/",
-    "https://xrpl-ai.org/",
     "https://help.xaman.app/",
     "https://ripple.com/",
     "https://www.xrpl.foundation/",
@@ -71,10 +70,6 @@
       if (host === "x.com" || host === "twitter.com") {
         const handle = url.pathname.replace(/^\//, "").split("/")[0];
         return handle ? "@" + handle : "X";
-      }
-      if (host === "xrpl-ai.org") {
-        const hash = (url.hash || "").replace(/^#/, "").replace(/-/g, " ");
-        return hash ? "xrpl-ai.org: " + prettyLabel(hash) : "xrpl-ai.org FAQ";
       }
       if (host === "help.xaman.app") {
         const last = url.pathname.split("/").filter(Boolean).pop() || "";

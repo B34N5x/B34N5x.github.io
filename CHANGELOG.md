@@ -2,6 +2,12 @@
 
 Notable releases for b34n5.xyz. Each release has a short JSON summary under `updates/`.
 
+## v0.3.23 · 2026-12-07 · QU1PU answers and clearer signing
+- QU1PU escrow questions now route to the matching official answer, including what happens to locked XRP if an escrow is never finished or cancelled.
+- Destination-tag checks fail closed: if the account lookup fails, QU1PU says it could not verify, instead of treating that as a pass.
+- Signing labels match what the tools actually do. The Lobby button is “Load my NFTs” (paste a public address). The escrow assistant button is “Send to Xaman to sign”.
+- Answers cite official xrpl.org docs only.
+
 ## v0.3.22 · 2026-11-27 · BatchChecker tags and The Lobby tools wall
 - BatchChecker: show destination/source tags on payments; tes/tec result-code legend.
 - The Lobby: tools wall outside Petal & Pixel.
