@@ -1,0 +1,285 @@
+{
+ "tracks": {
+  "4mhz": {
+   "title": "XRP",
+   "artist": "4MHZ",
+   "source": "https://www.jamendo.com/track/1778511/xrp",
+   "licence": "CC BY-NC-ND 3.0",
+   "tasl": "\"XRP\" by 4MHZ — https://www.jamendo.com/track/1778511/xrp — CC BY-NC-ND 3.0",
+   "audio": "audio/4mhz-xrp.mp3"
+  },
+  "aog1": {
+   "title": "XRP ARMY (Official) Music Video",
+   "artist": "Army of God Studios",
+   "source": "https://www.youtube.com/watch?v=tjWD580P5Qg",
+   "licence": "CC BY",
+   "tasl": "\"XRP ARMY (Official) Music Video\" by Army of God Studios — https://www.youtube.com/watch?v=tjWD580P5Qg — CC BY",
+   "audio": null,
+   "youtube": "tjWD580P5Qg"
+  },
+  "aog2": {
+   "title": "XRP ARMY ANTHEM Official Music Video",
+   "artist": "Army of God Studios",
+   "source": "https://www.youtube.com/watch?v=pJMrZc6-zNk",
+   "licence": "CC BY",
+   "tasl": "\"XRP ARMY ANTHEM Official Music Video\" by Army of God Studios — https://www.youtube.com/watch?v=pJMrZc6-zNk — CC BY",
+   "audio": null,
+   "youtube": "pJMrZc6-zNk"
+  },
+  "aog3": {
+   "title": "Future is Bright Official Music Video - XRP ARMY",
+   "artist": "Army of God Studios",
+   "source": "https://www.youtube.com/watch?v=aL8ajBAEPOs",
+   "licence": "CC BY",
+   "tasl": "\"Future is Bright Official Music Video - XRP ARMY\" by Army of God Studios — https://www.youtube.com/watch?v=aL8ajBAEPOs — CC BY",
+   "audio": null,
+   "youtube": "aL8ajBAEPOs"
+  },
+  "aog4": {
+   "title": "Hold The Line Official Music Video XRP ARMY",
+   "artist": "Army of God Studios",
+   "source": "https://www.youtube.com/watch?v=NF4BYwH34UY",
+   "licence": "CC BY",
+   "tasl": "\"Hold The Line Official Music Video XRP ARMY\" by Army of God Studios — https://www.youtube.com/watch?v=NF4BYwH34UY — CC BY",
+   "audio": null,
+   "youtube": "NF4BYwH34UY"
+  },
+  "aog5": {
+   "title": "XRP ARMY Music Video AOG Studios",
+   "artist": "Army of God Studios",
+   "source": "https://www.youtube.com/watch?v=Dg5kI5z69gA",
+   "licence": "CC BY",
+   "tasl": "\"XRP ARMY Music Video AOG Studios\" by Army of God Studios — https://www.youtube.com/watch?v=Dg5kI5z69gA — CC BY",
+   "audio": null,
+   "youtube": "Dg5kI5z69gA"
+  },
+  "lil": {
+   "title": "XRP (Official song)",
+   "artist": "Lil Barberi",
+   "source": "https://www.youtube.com/watch?v=lWK38cYbRX8",
+   "licence": "CC BY",
+   "tasl": "\"XRP (Official song)\" by Lil Barberi — https://www.youtube.com/watch?v=lWK38cYbRX8 — CC BY",
+   "audio": null,
+   "youtube": "lWK38cYbRX8"
+  }
+ },
+ "fillers": {
+  "intro": {
+   "title": "Station ident",
+   "type": "station ident",
+   "script": "G'day legends! You're locked into B34N5 FM, the home of free X R P tunes and good community vibes. Kick back, turn it up, and give the artists some love. We're not here for hype or hot tips, just good music and good mates. Stay curious, look after each other, and keep it friendly. Right then, here's tonight's tune.",
+   "audio": "audio/intro.mp3"
+  },
+  "protocol-01": {
+   "title": "Protocol filler 01 — xrpld 3.5.0 released",
+   "type": "protocol news",
+   "script": "G'day, B34N5 FM protocol update. On the fourth of December, the XRP Ledger team released version 3.5.0 of xrpld, the main server software that runs the ledger. It's a security hardening release with one new fix amendment, called fixCleanup3_5_0, which bundles a bunch of fixes across payments, the exchange, the AMM, escrow and more. As of today, 8 December, XRPScan shows it with 6 of 35 validator votes, so it's still in voting, not switched on. If you run a server, the team says upgrade soon. This is general info only, not financial advice.",
+   "audio": "audio/protocol-01.mp3"
+  },
+  "protocol-02": {
+   "title": "Protocol filler 02 — Lending Protocol votes withdrawn",
+   "type": "protocol news",
+   "script": "Here's another protocol update from B34N5 FM. On the first of December, XRP Ledger Operations said the final round of formal verification on the Lending Protocol found issues they want fixed and independently checked before launch. So validators, including Ripple's, pulled their votes on the Lending Protocol and Single Asset Vault amendments. They said nothing has been activated on Mainnet and no funds are at risk. As of today, XRPScan shows LendingProtocolV1_1 with 9 of 35 votes, and voting resumes once the fixes are verified. This is general info only, not financial advice.",
+   "audio": "audio/protocol-02.mp3"
+  },
+  "safety-01": {
+   "title": "Safety filler 01 — Never share your seed / family phrase",
+   "type": "safety",
+   "script": "Quick safety tip from B34N5 FM. Your seed phrase, sometimes called your family seed or recovery phrase, is the master key to your wallet. Anyone who has it can move your funds, no questions asked. So never type it into a website, never send it in a chat or email, and never read it out on a call, even if the person says they're from support. Real support will never ask for it. Write it down and keep it somewhere safe offline. This is general info only, not financial advice.",
+   "audio": "audio/safety-01-seed-phrase.mp3"
+  },
+  "safety-02": {
+   "title": "Safety filler 02 — Check the URL and the app",
+   "type": "safety",
+   "script": "B34N5 FM safety check. Before you connect your wallet or log in, have a good look at the web address. Scammers love copycat sites with one letter changed, or a sneaky extra word. Type the address yourself or use a bookmark you trust, rather than clicking a link from a message or an ad. Same goes for apps: only download wallet apps from the official app store listing by the real developer, and check the reviews and developer name. When in doubt, close it and double-check. This is general info only, not financial advice.",
+   "audio": "audio/safety-02-check-url-app.mp3"
+  },
+  "safety-03": {
+   "title": "Safety filler 03 — Beware of DMs and fake giveaways",
+   "type": "safety",
+   "script": "Heads up from B34N5 FM. If someone slides into your DMs offering to help with your wallet, fix a problem, or double your XRP, that's a big red flag. Same with giveaways that say \"send XRP to get more back\". Nobody legit asks you to send crypto first. Big names get impersonated all the time, even with verified-looking profiles. Don't reply, don't click their links, and block and report. Real projects announce things on their official channels, not in random DMs. This is general info only, not financial advice.",
+   "audio": "audio/safety-03-dms-giveaways.mp3"
+  },
+  "safety-04": {
+   "title": "Safety filler 04 — Hardware or phone wallet security",
+   "type": "safety",
+   "script": "Wallet security tip from B34N5 FM. If you're holding a decent amount for the long haul, a hardware wallet keeps your keys offline, away from dodgy downloads. Using a phone wallet? Keep it locked with a PIN or biometrics, keep your phone and wallet app updated, and don't install apps from random links. And do a test: make sure you know how to restore your wallet from your backup before you actually need to. A little setup now saves a lot of stress later. This is general info only, not financial advice.",
+   "audio": "audio/safety-04-wallet-security.mp3"
+  },
+  "safety-05": {
+   "title": "Safety filler 05 — Double-check destination tags",
+   "type": "safety",
+   "script": "B34N5 FM quick tip. When you send XRP to an exchange, you'll often see a destination tag, a number that tells the exchange which account the payment belongs to. If you leave it out or get it wrong, your XRP can land in limbo and take a while to sort out. So copy the tag straight from the exchange's deposit page, check it twice before you hit send, and do a small test payment first if it's a new address. This is general info only, not financial advice.",
+   "audio": "audio/safety-05-destination-tags.mp3"
+  },
+  "safety-06": {
+   "title": "Safety filler 06 — A trust line scam token is not airdrop money",
+   "type": "safety",
+   "script": "Seen a random token show up in your XRP wallet? B34N5 FM here with a heads up. Scammers can send junk tokens to loads of wallets, often with names or links that look like free airdrops or rewards. It's not free money. The trap is getting you to visit a site, connect your wallet or sign something. Don't click links in token names, and don't interact with tokens you didn't ask for. You can ignore them, and be careful removing trust lines if the token holds a balance. This is general info only, not financial advice.",
+   "audio": "audio/safety-06-trustline-scam-tokens.mp3"
+  },
+  "news-01": {
+   "title": "News filler 01 — Quantum-safe signature tests on AlphaNet",
+   "type": "recent news",
+   "script": "B34N5 FM news break. The XRP Ledger Foundation has been testing quantum-safe digital signatures on AlphaNet, a test network where developers try changes without real money at risk. Their comparison page, updated on the seventh of December, says ML-DSA-44 and UOV have run on AlphaNet, Falcon is running there now, and SPHINCS+ is next. The foundation says every one of these is experimental, and no decision has been made on which one the XRP Ledger will adopt. Any change still needs a validator vote. This is general info only, not financial advice.",
+   "audio": "audio/news-01-quantum-safe-tests.mp3"
+  },
+  "news-02": {
+   "title": "News filler 02 — Lending launch paused before activation",
+   "type": "recent news",
+   "script": "In XRP Ledger news on B34N5 FM: the planned lending launch has been put on hold. The vault and lending upgrades had been on track to switch on around the ninth and eleventh of December, but on the first of December validators withdrew their votes after a final round of formal verification found issues to fix first. The team says the fixes are being finalised and re-verified, a detailed report will be shared with the community, and voting will resume once that's done. This is general info only, not financial advice.",
+   "audio": "audio/news-02-lending-pause.mp3"
+  }
+ },
+ "clock": [
+  {
+   "kind": "filler",
+   "id": "intro"
+  },
+  {
+   "kind": "track",
+   "id": "aog1"
+  },
+  {
+   "kind": "filler",
+   "id": "protocol-01"
+  },
+  {
+   "kind": "track",
+   "id": "4mhz"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-01"
+  },
+  {
+   "kind": "track",
+   "id": "aog3"
+  },
+  {
+   "kind": "filler",
+   "id": "news-01"
+  },
+  {
+   "kind": "track",
+   "id": "lil"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-02"
+  },
+  {
+   "kind": "track",
+   "id": "aog2"
+  },
+  {
+   "kind": "filler",
+   "id": "protocol-02"
+  },
+  {
+   "kind": "track",
+   "id": "aog4"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-03"
+  },
+  {
+   "kind": "education",
+   "id": "edu-01"
+  },
+  {
+   "kind": "filler",
+   "id": "news-02"
+  },
+  {
+   "kind": "track",
+   "id": "aog5"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-04"
+  },
+  {
+   "kind": "track",
+   "id": "aog1"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-05"
+  },
+  {
+   "kind": "track",
+   "id": "4mhz"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-06"
+  },
+  {
+   "kind": "track",
+   "id": "aog3"
+  },
+  {
+   "kind": "filler",
+   "id": "protocol-01"
+  },
+  {
+   "kind": "track",
+   "id": "aog2"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-02"
+  },
+  {
+   "kind": "track",
+   "id": "lil"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-03"
+  },
+  {
+   "kind": "track",
+   "id": "aog4"
+  },
+  {
+   "kind": "filler",
+   "id": "safety-04"
+  },
+  {
+   "kind": "track",
+   "id": "aog5"
+  }
+ ],
+ "education": {
+  "edu-01": {
+   "title": "Demystifying XRPL Development",
+   "show": "XRPL Insights (XRPL Commons)",
+   "host": "Buzzsprout",
+   "page": "https://www.buzzsprout.com/2401861/episodes/16875990",
+   "duration": "16:22",
+   "licence": "Embed-only. Feed says \"© 2026 XRPL INSIGHTS\"; XRPL Commons terms bar download, public performance and redistribution without written permission.",
+   "iframe": "https://www.buzzsprout.com/2401861/16875990-chris-dangerfield-luc-bocahut-demystifying-xrpl-development?client_source=small_player&iframe=true&player=small"
+  },
+  "edu-02": {
+   "title": "Building Trust in Self-Custody: Xaman with Robert Kiuru (XRPL Labs)",
+   "show": "XRPL Insights (XRPL Commons)",
+   "host": "Buzzsprout",
+   "page": "https://www.buzzsprout.com/2401861/episodes/20149902",
+   "duration": "20:56",
+   "licence": "Embed-only. Feed says \"© 2026 XRPL INSIGHTS\"; XRPL Commons terms bar download, public performance and redistribution without written permission.",
+   "iframe": "https://www.buzzsprout.com/2401861/20149902-building-trust-in-self-custody-xaman-with-robert-kiuru-xrpl-labs?client_source=small_player&iframe=true&player=small"
+  },
+  "edu-03": {
+   "title": "Meet the Team: Dr. Vera Radeva (Education Director)",
+   "show": "XRPL Community Mag podcast (XRPL Commons)",
+   "host": "Buzzsprout",
+   "page": "https://www.buzzsprout.com/2619121/episodes/19253134",
+   "duration": "6:11",
+   "licence": "Embed-only. Feed says \"© 2026 XRPL Community Mag\"; XRPL Commons terms bar download, public performance and redistribution without written permission.",
+   "iframe": "https://www.buzzsprout.com/2619121/19253134-meet-the-team-dr-vera-radeva?client_source=small_player&iframe=true&player=small"
+  }
+ }
+}
