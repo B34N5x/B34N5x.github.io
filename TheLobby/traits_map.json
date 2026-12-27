@@ -78,6 +78,18 @@
       "toad",
       "pepe"
     ],
+    "hare": [
+      "hare",
+      "hares",
+      "rabbit",
+      "rabbits",
+      "bunny",
+      "bunnies",
+      "jackrabbit",
+      "jackrabbits",
+      "cottontail",
+      "cottontails"
+    ],
     "human": [
       "human",
       "man",
@@ -559,6 +571,7 @@
     "ape": "#5a4636",
     "bird": "#4fa8e0",
     "frog": "#5fbf4f",
+    "hare": "#c4a07a",
     "skeleton": "#ecebe4",
     "robot": "#9aa4b0",
     "human": "#e0b090",

@@ -15,8 +15,9 @@ import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
 import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
-import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=34';
-import { buildAvatar } from './avatar3d.js?v=50';
+import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=35';
+import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=52';
+window.__AVATAR_PIPELINE_VERSION = AVATAR_PIPELINE_VERSION;
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
 import { makeBoundary } from './boundary.js?v=2';
@@ -809,7 +810,7 @@ if (!new URLSearchParams(location.search).get('nosnap')) { const bb = new THREE.
     if (sz.y < 10 || Math.max(sz.x, sz.z) < 2 || Math.max(sz.x, sz.z) > 40) continue;
     const g = Math.min(...[[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z], [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2]].map(([x, z]) => groundH(x, z)));
     const dy = g - 0.3 - bb.min.y; if (dy < -0.05 && dy > -4) o.position.y += dy; } }
-const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); buildWayfind(scene, { FLOOR, colliders }); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE, colliders };
+const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); buildWayfind(scene, { FLOOR, colliders }); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE, colliders, camera };
 // Lobby life (after pos exists): seats + upright wander animals + arcade NPCs
 const lobbyLife = installLobbyLife(scene, {
   blocks, groundH, FLOOR, colliders, low: _envLow0,
@@ -914,7 +915,7 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('view') === 'third') setView(true);
 if (qs.has('yaw')) yaw = parseFloat(qs.get('yaw'));
 if (qs.get('side')) window.__sideCam = parseFloat(qs.get('side')) || 1;
-if (qs.get('front')) frontView = true;
+if (qs.has('front')) { frontView = true; if (viewname) viewname.textContent = 'Front'; }
 if (qs.get('at')) { const [ax, az, ay] = qs.get('at').split(',').map(Number); pos.set(ax, ay || 0, az); }
 if (qs.get('shot')) overlay.classList.add('hidden');
 if (qs.has('pitch')) pitch = parseFloat(qs.get('pitch'));
@@ -1204,6 +1205,7 @@ renderer.setAnimationLoop(() => {
   const eye = new THREE.Vector3(pos.x, eyeY + 1.5, pos.z);
   const look = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   if (frontView) { camera.position.copy(eye).addScaledVector(fwd, 3).y -= 0.1; camera.lookAt(eye.x, eye.y - 0.3, eye.z); fcam.init = false; }
+  if (window.__lobby && window.__lobby.closeup) { const d = window.__lobby.closeup; camera.position.copy(eye).addScaledVector(fwd, d); camera.position.y = (eyeY ?? pos.y) + 1.18; camera.lookAt(pos.x, (eyeY ?? pos.y) + 1.02, pos.z); fcam.init = false; }
   else if (window.__sideCam) {
     // Side-on capture: camera on character's right (or left if __sideCam < 0), looking at torso
     const side = Math.sign(window.__sideCam) || 1;

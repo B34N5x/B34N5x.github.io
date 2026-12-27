@@ -4,7 +4,7 @@ import { nearestAccessory, detectFromMeta } from './parts.js';
 // -> { type, features, colours, tier, florist, fallback?, matched }. Keyword map: traits_map.json.
 // Robust: never throws; abstract / image-only / no-trait -> playable generic capsule (palette tint).
 let MAP = null;
-export async function loadTraitMap(url = 'traits_map.json') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
+export async function loadTraitMap(url = 'traits_map.json?v=2') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
 export function setTraitMap(m) { MAP = m; }
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -26,7 +26,9 @@ const fuzzyHit = (ws, keys) => {
     const raw = String(k).toLowerCase().trim();
     if (!raw) return false;
     if (raw.includes(' ')) return set.join(' ').includes(raw);
-    if (raw.length < 5) return false; // short keys (bean/cap/ram) = exact only via hit()
+    if (raw.length < 4) return false; // short keys (bean/cap/ram) = exact only via hit()
+    // 4-letter species stems still match a simple plural (hare -> hares).
+    if (raw.length < 5) return set.some(w => w === raw + 's' || w === raw + 'es');
     // Token may be a longer form of the key (wing -> winged, horn -> horns already exact).
     return set.some(w => w === raw || (w.length > raw.length && w.startsWith(raw) && w.length <= raw.length + 3));
   });
@@ -349,7 +351,7 @@ export function readTraits(meta, map = MAP) {
       const bodyArmorAttr = vals.find(a => /body\s*armou?r/i.test(String(a.raw && a.raw.trait_type || '')) || (a.cat === 'clothes' && fuzzyHit(a.t.concat(a.v), ['body armor','body armour','plate armor','plate armour'])));
       const trueArmorClothes = out.features.clothes && out.features.clothes.kind === 'armor';
       const suitPair = !!(helmAttr && bodyArmorAttr && trueArmorClothes);
-      const animal = ['bean', 'capsule', 'bear', 'tiger', 'cat', 'dog', 'ape', 'bird', 'frog', 'snail', 'skeleton'].includes(out.type);
+      const animal = ['bean', 'capsule', 'bear', 'tiger', 'cat', 'dog', 'ape', 'bird', 'frog', 'snail', 'skeleton', 'hare'].includes(out.type);
       if ((textHit || suitPair) && !animal) {
         if (out.type === 'art' || out.type === 'generic' || out.type === 'human' || out.type === 'robot' || !out.type || out.type === 'armour') {
           out.type = 'armour';
