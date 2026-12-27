@@ -5,7 +5,7 @@
 // camera shake + billboard debris (respects reduced-motion). No GPL/LGPL/CC-BY-SA.
 import * as THREE from './lib/three.module.js';
 
-const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RM = () => (typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches);
 const LW = () => !!(window.__perf && window.__perf.low);
 
 // Plaza footpath + Unstuck safe spots + building door wedges must stay clear.

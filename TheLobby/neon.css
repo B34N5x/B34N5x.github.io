@@ -37,6 +37,8 @@ body.lw .neon-panel,body.lw #overlay .box,body.lw #skintag,body.lw #hud,body.lw 
 #walletBtn{opacity:1!important;cursor:pointer}
 #wallet,#walletBtn,#walletInfo,#minimap,#mmrow{outline:none!important}
 #walletInfo:not(:empty){display:block;max-height:50vh;overflow:auto;margin-top:6px}
+#walletInfo .wstat,#werr{display:block;margin-top:6px;padding:6px 8px;background:rgba(8,6,24,.88);border:1px solid #22f0ff88;border-radius:8px;color:#e9f7ff;font:12px/1.35 system-ui,sans-serif;text-align:left}
+#werr{color:#ffd0d6;border-color:#ff2a4d88}
 #overlay .ainote{display:block;max-width:min(560px,86vw);margin:0 auto .8em;font-size:11px;line-height:1.35;opacity:.8;overflow-wrap:anywhere}#overlay .ainote a{color:inherit}
 #hmSp .ainote{display:block;max-width:min(260px,80vw);white-space:normal;font-size:11px;line-height:1.35;margin-top:6px;opacity:.85;overflow-wrap:anywhere}#hmSp .ainote a{color:inherit}#hmSp{max-height:70vh;overflow:auto}
 

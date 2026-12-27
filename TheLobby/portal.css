@@ -1,0 +1,19 @@
+/* © B34N5 2026. All rights reserved. The Portal overlays. */
+#portalov,#lobby2ov{position:fixed;inset:0;z-index:2100;display:none;align-items:center;justify-content:center;background:rgba(5,4,15,.78);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#portalov.on,#lobby2ov.on{display:flex}
+#portalov .b,#lobby2ov .b{position:relative;width:min(560px,94vw);max-height:88vh;overflow:auto;background:#120f24;border:2px solid #22f0ff;box-shadow:0 0 18px #22f0ff88,inset 0 0 12px #22f0ff33;border-radius:14px;padding:22px 20px 16px;color:#e9e6ff;font-family:system-ui,sans-serif}
+#lobby2ov .b{border-color:#ff3df0;box-shadow:0 0 22px #ff3df088,inset 0 0 12px #ff3df033}
+#portalov h2,#lobby2ov h2{margin:0 52px 8px 0;font-size:clamp(20px,4.6vw,28px);letter-spacing:.04em}
+#portalov p,#lobby2ov p{margin:0 0 12px;line-height:1.45;font-size:15px;color:#d5e8ff}
+#portalov .acts,#lobby2ov .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#portalov a,#portalov button,#lobby2ov button{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid #22f0ff;background:#1c1934;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+#lobby2ov button{border-color:#ff3df0}
+#portalov .x,#lobby2ov .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:10px;font-size:22px}
+#portalframe{position:fixed;inset:0;z-index:2200;display:none;flex-direction:column;background:#05030f}
+#portalframe.on{display:flex}
+#portalframe .bar{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));border-bottom:2px solid #22f0ff;background:#0a0818}
+#portalframe h2{margin:0;flex:1;font:700 16px system-ui;color:#7ff8ff}
+#portalframe iframe{flex:1;border:0;width:100%;background:#000}
+#portalframe button,#portalframe a{min-height:44px;padding:8px 14px;border:2px solid #ff3df0;border-radius:8px;background:#1c1934;color:#fff;font:600 14px system-ui;text-decoration:none;display:inline-flex;align-items:center}
+body.portalov-on #wallet,body.portalov-on #hub,body.portalov-on #hmenu,body.portalov-on #skintag,body.portalov-on #joy,body.portalov-on #tpad,body.portalov-on header.top{visibility:hidden}
+html.reduce-motion #portalov .b,html.reduce-motion #lobby2ov .b{box-shadow:none}

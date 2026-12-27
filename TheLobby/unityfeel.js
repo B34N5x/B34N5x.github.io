@@ -3,7 +3,7 @@
 // Respects prefers-reduced-motion and Lightweight mode. Never breaks gameplay.
 import * as THREE from './lib/three.module.js';
 
-const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RM = () => (typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches);
 const LW = () => !!(window.__perf && window.__perf.low);
 let sfxOn = false, stepAcc = 0, lastStep = 0;
 const pool = {};

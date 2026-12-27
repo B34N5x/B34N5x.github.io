@@ -34,8 +34,22 @@ export function buildProps(scene, { canvasTex, colliders, FLOOR, warpTo }) {
     const L = new THREE.PointLight(new THREE.Color(col), live ? 4 : 1.5, 4, 2); L.position.set(0, 1.6, 1.2); g.add(L);
     scene.add(g); colliders.push({ x, z, r: 0.75 });
     const mk = title === 'VAULT RUN' ? 'run' : title === 'ESCROW CLASH' ? 'clash' : null;
-    const it = { x, z: z + 1.1, r: 1.4, use: live ? () => warpTo(live) : null };
-    Object.defineProperty(it, 'hint', { get: () => { if (!live) return `${title}: coming soon`; const t1 = top(mk); return `E: play ${title} · #1 ${t1.n} ${t1.s} · beat it for a token`; } });
+    const soon = () => {
+      let p = document.getElementById('arcsoon');
+      if (!p) {
+        p = document.createElement('div'); p.id = 'arcsoon';
+        p.setAttribute('role', 'dialog');
+        p.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(5,4,15,.72);padding:16px';
+        p.innerHTML = '<div style="max-width:420px;background:#120f24;border:2px solid #22f0ff;border-radius:12px;padding:20px;color:#e9e6ff;font:16px/1.45 system-ui"><h2 style="margin:0 0 8px">Coming soon</h2><p id="arcsoon-t"></p><button type="button" id="arcsoon-x" style="min-height:44px;padding:8px 14px">Back to Ledger Arcade</button></div>';
+        document.body.append(p);
+        p.querySelector('#arcsoon-x').onclick = () => p.remove();
+        p.addEventListener('click', e => { if (e.target === p) p.remove(); });
+      }
+      p.querySelector('#arcsoon-t').textContent = title + ' is not playable yet. Vault Run and Escrow Clash are open now.';
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+    const it = { x, z: z + 1.1, r: 1.4, use: live ? () => warpTo(live) : soon };
+    Object.defineProperty(it, 'hint', { get: () => { if (!live) return `E: ${title} coming soon`; const t1 = top(mk); return `E: play ${title} · #1 ${t1.n} ${t1.s} · beat it for a token`; } });
     interactables.push(it);
   });
 

@@ -62,20 +62,23 @@ export function buildWorld6(scene, { colliders, FLOOR }) {
     place(scene, `${FU}trashcan.glb`, { x: -6.4, y: F, z: -22.2, scale: 2 });
   }
 
-  // ================= 2) PETAL & PIXEL gallery/florist (x 14..20.5, z -5.5..5.5, front faces -x) =================
+  // ================= 2) PETAL & PIXEL gallery/florist (x 22..28.5, z -5.5..5.5, front faces -x) =================
   { const L = LOTS.florist, H = 4.0, T = 0.3, F = FLOOR, fx = L.x0;
     const brick = pbr('Bricks076C', 3, { color: 0xb89a88 }), inner = pbr('Plaster001', 2, { color: 0xe8e0d4 });
     box(brick, L.x1 - T, L.x1, 0, H, L.z0, L.z1); box(brick, fx, L.x1, 0, H, L.z0, L.z0 + T); box(brick, fx, L.x1, 0, H, L.z1 - T, L.z1);
     box(inner, L.x1 - T - 0.02, L.x1 - T, F, H, L.z0, L.z1, false); box(pbr('WoodFloor051', 2), fx, L.x1, 0, F + 0.01, L.z0, L.z1, false);
     box(brick, fx - 0.1, L.x1 + 0.1, H, H + 1.4, L.z0 - 0.1, L.z1 + 0.1, false);
-    // full glass front (closed door, shop seen through the window)
-    boxes.push({ x0: fx, x1: fx + 0.15, z0: L.z0, z1: L.z1, y0: 0, y1: H });
-    box(std(0x2e4a3a, { roughness: 0.5 }), fx, fx + 0.15, 0, F + 0.5, L.z0, L.z1, false);
-    plane(glassM, L.z1 - L.z0, H - 0.6, fx + 0.07, (F + 0.5 + H) / 2, 0, Math.PI / 2);
-    [-5.4, -2.6, -0.8, 0.8, 2.6, 5.4].forEach(z => box(std(0x2e4a3a), fx - 0.02, fx + 0.17, 0, H, z - 0.06, z + 0.06, false));
-    box(std(0x2e4a3a), fx - 0.02, fx + 0.17, 2.7, 2.8, -0.8, 0.8, false);
+    // glass shopfront with a walk-in door gap z -0.9..0.9
+    boxes.push({ x0: fx, x1: fx + 0.15, z0: L.z0, z1: -0.9, y0: 0, y1: H });
+    boxes.push({ x0: fx, x1: fx + 0.15, z0: 0.9, z1: L.z1, y0: 0, y1: H });
+    box(std(0x2e4a3a, { roughness: 0.5 }), fx, fx + 0.15, 0, F + 0.5, L.z0, -0.9, false);
+    box(std(0x2e4a3a, { roughness: 0.5 }), fx, fx + 0.15, 0, F + 0.5, 0.9, L.z1, false);
+    plane(glassM, 4.4, H - 0.6, fx + 0.07, (F + 0.5 + H) / 2, -3.2, Math.PI / 2);
+    plane(glassM, 4.4, H - 0.6, fx + 0.07, (F + 0.5 + H) / 2, 3.2, Math.PI / 2);
+    plane(glassM, 1.8, H - 2.9, fx + 0.07, (2.9 + H) / 2, 0, Math.PI / 2);
+    [-5.4, -2.6, -0.95, 0.95, 2.6, 5.4].forEach(z => box(std(0x2e4a3a), fx - 0.02, fx + 0.17, 0, H, z - 0.06, z + 0.06, false));
+    box(std(0x2e4a3a), fx - 0.02, fx + 0.17, 2.7, 2.8, -0.9, 0.9, false);
     const sm = neonSign('PETAL & PIXEL', '#7affb0', 6, 0.9, '800 112px Georgia'); plane(sm, 6, 0.9, fx - 0.45, H + 1.25, 0, -Math.PI / 2);
-    plane(new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, map: ctex(512, 64, (q, w, h) => { q.fillStyle = '#e8ffe8'; q.font = '600 36px system-ui'; q.textAlign = 'center'; q.fillText('GALLERY · FLORIST · NFT ART', w / 2, 44); }) }), 3.6, 0.45, fx - 0.17, 2.45, 0, -Math.PI / 2);
     place(scene, `${CC}detail-awning-wide.glb`, { x: fx - 0.6, y: 2.9, z: -3.3, ry: -Math.PI / 2, fitW: 4.0 }); place(scene, `${CC}detail-awning-wide.glb`, { x: fx - 0.6, y: 2.9, z: 3.3, ry: -Math.PI / 2, fitW: 4.0 });
     // warm interior glow + plants and buckets inside
     [[25.5, -2.5], [25.5, 2.5]].forEach(([x, z]) => { const p = new THREE.PointLight(0xffd6a0, 2.5, 8, 1.6); p.position.set(x, H - 0.5, z); scene.add(p); });
@@ -91,6 +94,21 @@ export function buildWorld6(scene, { colliders, FLOOR }) {
     [[21.3, -4.9], [20.7, -4.9]].forEach(([x, z], i) => place(scene, `${NA}${i ? 'pot_large' : 'pot_small'}.glb`, { x, y: F, z, scale: 1.6 }));
     place(scene, `${NA}plant_bush.glb`, { x: 21.3, y: F + 0.3, z: -4.9, scale: 0.9 });
     for (const z of [-4, 4]) place(scene, `${NA}plant_bushSmall.glb`, { x: 26.6, y: F, z, scale: 1.6 });
+    // gallery wall + florist counter so the shop reads as a finished room
+    const art = (title, a, b) => new THREE.MeshBasicMaterial({ toneMapped: false, map: ctex(256, 320, (q, w, h) => {
+      const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, a); g.addColorStop(1, b); q.fillStyle = g; q.fillRect(0, 0, w, h);
+      q.fillStyle = 'rgba(255,255,255,0.18)'; q.beginPath(); q.arc(w * 0.5, h * 0.42, 54, 0, 7); q.fill();
+      q.fillStyle = '#fff'; q.font = '700 28px Georgia'; q.textAlign = 'center'; q.fillText(title, w / 2, h - 36);
+    }) });
+    [['PETAL', '#7a3a58', '#2a1830'], ['PIXEL', '#1a4a58', '#102028'], ['NFT', '#3a2a58', '#181028']].forEach(([title, a, b], i) => {
+      const z = -3.2 + i * 3.2;
+      box(std(0x3a2a22, { roughness: 0.55 }), L.x1 - T - 0.08, L.x1 - T - 0.02, 1.15, 2.85, z - 0.72, z + 0.72, false);
+      plane(art(title, a, b), 1.28, 1.52, L.x1 - T - 0.09, 2.0, z, -Math.PI / 2);
+    });
+    place(scene, `${FU}kitchenBar.glb`, { x: 24.3, y: F, z: -3.55, ry: Math.PI, scale: 1.7, tint: new THREE.Color(0.72, 0.58, 0.42) });
+    place(scene, `${FU}plantSmall1.glb`, { x: 23.5, y: F, z: -4.4, scale: 1.5 });
+    place(scene, `${FU}sideTable.glb`, { x: 26.8, y: F, z: 0.2, ry: -Math.PI / 2, scale: 1.6 });
+    boxes.push({ x0: 23.5, x1: 25.2, z0: -4.15, z1: -2.95, y0: 0, y1: 1.15 });
     // A-frame chalk menu board
     const menu = ctex(256, 360, (q, w, h) => { q.fillStyle = '#1e2a24'; q.fillRect(0, 0, w, h); q.strokeStyle = '#c9a36a'; q.lineWidth = 14; q.strokeRect(0, 0, w, h); q.fillStyle = '#f2f2e8'; q.textAlign = 'center'; q.font = '700 34px Georgia'; q.fillText('Fresh today', w / 2, 56);
       q.font = '24px Georgia'; ['Tulips ....... $8', 'Roses ...... $12', 'Sunflowers .. $6', 'Posies ...... $5', '', 'Gallery open', 'NFT art inside'].forEach((l, i) => q.fillText(l, w / 2, 106 + i * 34)); q.fillStyle = '#ff9ad0'; q.beginPath(); q.arc(40, 330, 10, 0, 7); q.fill(); });
@@ -180,6 +198,8 @@ export function buildWorld6(scene, { colliders, FLOOR }) {
     strip(0, -rim, 0, LOTS.arcade.z1 + 0.3, 2.6);           // south -> LEDGER ARCADE
     strip(rim, 0, LOTS.florist.x0 - 0.4, 0, 2.4);           // east -> PETAL & PIXEL
     strip(0, rim, 0, APT.z0 - 0.5, 2.6);                    // north -> ESCROW PALACE
+    strip(-11.2, -11.2, LOTS.portal.x1 + 0.4, -12.2, 2.6);  // southwest -> THE PORTAL
+    strip(18.4, -8.2, 24.6, -8.2, 2.0);                     // east path spur -> TOOLS WALL
     // small plaza hub disc marker
     const hub = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), new THREE.MeshStandardMaterial({ color: 0x12182a, roughness: 0.35, metalness: 0.4 }));
     hub.rotation.x = -Math.PI / 2; hub.position.y = FLOOR + 0.025; scene.add(hub);

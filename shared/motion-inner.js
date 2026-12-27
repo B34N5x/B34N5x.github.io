@@ -52,10 +52,12 @@
   resize();
   if (!reduce) requestAnimationFrame(frame);
   if (!animate) return;
+  var framed = false;
+  try { framed = window.parent !== window; } catch (e) { framed = true; } // iframes skip hide-until-inView so Lobby tool frames stay readable
   if (!reduce && scroll) {
     scroll(animate('#progress', { scaleX: [0, 1] }, { ease: 'linear' }));
   }
-  if (!reduce && inView) {
+  if (!reduce && inView && !framed) {
     document.querySelectorAll('.reveal,.card,.page-title,.page-lead').forEach(function (el) {
       el.style.opacity = el.style.opacity || '0';
     });

@@ -49,7 +49,7 @@ export function aptFloor(x, z, y) {
   return (y > (APT.GF + APT.UF) / 2 && !overHole) ? APT.UF : APT.GF;
 }
 // step 6: shop lots on the street block (arcade north, gallery/florist east); kept clear of clutter and flattened
-export const LOTS = { arcade: { x0: -7, x1: 7, z0: -29, z1: -20 }, florist: { x0: 22, x1: 28.5, z0: -5.5, z1: 5.5 } }; // preview: spaced from plaza
+export const LOTS = { arcade: { x0: -7, x1: 7, z0: -29, z1: -20 }, florist: { x0: 22, x1: 28.5, z0: -5.5, z1: 5.5 }, portal: { x0: -32.5, x1: -18.5, z0: -19.4, z1: -5.0 } }; // preview: spaced from plaza
 export const inLot = (x, z, pad = 0) => Object.values(LOTS).some(L => x > L.x0 - pad && x < L.x1 + pad && z > L.z0 - pad && z < L.z1 + pad);
 const lotMask = (x, z) => Math.max(...Object.values(LOTS).map(L => { const dx = Math.max(0, L.x0 - 2 - x, x - L.x1 - 2), dz = Math.max(0, L.z0 - 2 - z, z - L.z1 - 2); return 1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), 0, 6); }));
 export const flattenMask = (x, z) => Math.max(lotMask(x, z), aptMask(x, z));

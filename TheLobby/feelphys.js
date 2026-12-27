@@ -4,7 +4,7 @@
 // Original code — ideas only from open motion notes (no GPL/SA weights or Mixamo raw files).
 import * as THREE from './lib/three.module.js';
 
-const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RM = () => (typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches);
 const LW = () => !!(window.__perf && window.__perf.low);
 export function physQuality() {
   if (RM()) return { debris: 0, scorch: 0, springs: 0.35, bank: 0.5, dust: 0 };

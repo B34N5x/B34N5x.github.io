@@ -13,27 +13,30 @@ import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
-import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=6';
+import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
 import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=34';
 import { buildAvatar } from './avatar3d.js?v=50';
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
 import { makeBoundary } from './boundary.js?v=2';
-import { setTVHandler, collections, holderCollections, registryReady } from './world3.js';
-import { buildWorld4, buildEasterEggs, pbr } from './world4.js';
-import { buildWorld6, toggleAmbient } from './world6.js';
+import { setTVHandler, collections, holderCollections, registryReady } from './world3.js?v=12';
+import { buildWorld4, buildEasterEggs, pbr } from './world4.js?v=8';
+import { buildWorld6, toggleAmbient } from './world6.js?v=14';
 import { buildWorld7 } from './world7.js';
 import { load as arcadeLoad, exportSave, importSave } from './arcade.js';
 import { CharacterController, FollowCam, PuffPool } from './controller.js';
-import { buildWorld3, collideBoxes, aptFloor, inApt, inLot, flattenMask, isGalleryOpen, APT } from './world3.js';
-import { initHudMenus } from './hudmenus.js?v=9';
+import { buildWorld3, collideBoxes, aptFloor, inApt, inLot, flattenMask, isGalleryOpen, APT } from './world3.js?v=12';
+import { initHudMenus } from './hudmenus.js?v=10';
 
 import { initPerf } from './perf.js?v=3';
-import { applyDuskGrade, weatherFacades, scatterStreetProps, installCheapAtmosphere, createImpactFeel, ensureBlobShadow, propsClearPaths, drawCallBudget } from './envpass.js?v=4';
+import { applyDuskGrade, weatherFacades, scatterStreetProps, installCheapAtmosphere, createImpactFeel, ensureBlobShadow, propsClearPaths, drawCallBudget } from './envpass.js?v=5';
 import { installLobbyLife } from './npclife.js?v=3';
-import { buildAmbientWaves, tickAmbient, motionScale } from './motion.js?v=1';
-import { installLoader, installVignette, installSfx, setSfxEnabled, tickFeel, polishJoystick } from './unityfeel.js?v=2';
+import { buildAmbientWaves, tickAmbient, motionScale } from './motion.js?v=2';
+import { installLoader, installVignette, installSfx, setSfxEnabled, tickFeel, polishJoystick } from './unityfeel.js?v=3';
+import { createLook } from './look.js?v=1';
+import { pollGamepad, edge as padEdge } from './gamepad.js?v=1';
+import { buildWayfind } from './wayfind.js?v=1';
 installLoader();
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
@@ -43,6 +46,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2; // step 7: balanced dusk (1.6 washed interiors out)
 document.body.appendChild(renderer.domElement);
+renderer.domElement.style.touchAction = 'none';
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x4a3a56, 0.012);
@@ -316,7 +320,7 @@ kScreen.rotation.z = Math.PI / 2; kScreen.scale.set(1, 1, 0.25); kScreen.positio
 const kl = label('Kiosk'); kl.position.y = 3.2; kl.scale.set(2.4, 0.6, 1); kiosk.add(kl);
 kiosk.position.set(5, FLOOR, 5); kiosk.lookAt(0, FLOOR, 0); scene.add(kiosk);
 colliders.push({ x: 5, z: 5, r: 0.6 });
-const targets = { shop: [0, -19], arcade: [-5.5, -26.3], fighter: [-3.3, -26.3], gallery: [20, 0], kiosk: [5, 5], apartment: [0, 26.5] };
+const targets = { shop: [0, -19], arcade: [-5.5, -26.3], fighter: [-3.3, -26.3], gallery: [20.4, 0], kiosk: [5, 5], apartment: [0, 26.5], portal: [-17.6, -12.2], toolswall: [24.9, -11.6] };
 buildProps(scene, { canvasTex, colliders, FLOOR, warpTo: u => warpTo(u) });
 const world7 = buildWorld7(scene, { FLOOR });
 setTVHandler(openNews);
@@ -791,6 +795,7 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 const perf = initPerf({ renderer, bloom, scene, sun });
 composer.addPass(new OutputPass());
+const lobbyLook = createLook({ renderer, scene, composer, bloom, sun });
 const envFeel = createImpactFeel(scene, camera); window.__envFeel = envFeel;
 
 
@@ -804,7 +809,7 @@ if (!new URLSearchParams(location.search).get('nosnap')) { const bb = new THREE.
     if (sz.y < 10 || Math.max(sz.x, sz.z) < 2 || Math.max(sz.x, sz.z) > 40) continue;
     const g = Math.min(...[[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z], [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2]].map(([x, z]) => groundH(x, z)));
     const dy = g - 0.3 - bb.min.y; if (dy < -0.05 && dy > -4) o.position.y += dy; } }
-const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE };
+const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); buildWayfind(scene, { FLOOR, colliders }); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE, colliders };
 // Lobby life (after pos exists): seats + upright wander animals + arcade NPCs
 const lobbyLife = installLobbyLife(scene, {
   blocks, groundH, FLOOR, colliders, low: _envLow0,
@@ -823,7 +828,9 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
 const floorAt = (x, z, y = 0) => { const a = aptFloor(x, z, y); if (a !== null) return a; return (Math.hypot(x, z) < PLAZA_R || inLot(x, z)) ? FLOOR : groundH(x, z); };
 window.__lobby.floorAt = floorAt; window.__lobby.FLOOR = FLOOR;
+window.__lobby.teleport = (x, z, yw) => { pos.set(x, floorAt(x, z, pos.y), z); if (yw != null) yaw = yw; };
 
+addEventListener('gamepadconnected', () => { active = true; overlay.classList.add('hidden'); });
 overlay.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#wallet,#hub,#hud,#hguide,#tpad,#joy,button,input,a')) return; // v32/v33: UI clicks never grab pointer lock
   if (isTouch) { active = true; overlay.classList.add('hidden'); }
@@ -831,7 +838,7 @@ overlay.addEventListener('click', e => {
 });
 document.addEventListener('pointerlockchange', () => {
   active = document.pointerLockElement === renderer.domElement;
-  overlay.classList.toggle('hidden', active || isGalleryOpen() || isNewsOpen());
+  overlay.classList.toggle('hidden', active || isGalleryOpen() || isNewsOpen() || document.body.classList.contains('portalov-on') || document.body.classList.contains('toolov-on'));
 });
 document.addEventListener('mousemove', e => {
   if (!active || isTouch) return;
@@ -847,7 +854,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { hudOn = !hudOn; document.body.classList.toggle('hudoff', !hudOn); }
   if (e.code === 'Space') ctl.jump();
   if (e.code === 'KeyE' && !isGalleryOpen() && !isNewsOpen()) { const it = nearest(); if (it) { if (it.use) it.use(); } else world3.tvUse(pos); }
-  if (e.code === 'Escape') setTimeout(() => { if (!isGalleryOpen() && !isNewsOpen() && !active) overlay.classList.remove('hidden'); }, 0);
+  if (e.code === 'Escape') setTimeout(() => { if (!isGalleryOpen() && !isNewsOpen() && !active && !document.body.classList.contains('portalov-on') && !document.body.classList.contains('toolov-on')) overlay.classList.remove('hidden'); }, 0);
 });
 document.getElementById('gclose').addEventListener('click', () => { if (!active) overlay.classList.remove('hidden'); });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -888,13 +895,14 @@ addEventListener('blur', () => { joyRecentre(); for (const k of Object.keys(keys
 document.addEventListener('visibilitychange', () => { if (document.hidden) { joyRecentre(); for (const k of Object.keys(keys)) keys[k] = false; } });
 window.__joyRecentre = joyRecentre;
 window.__joyState = () => ({ x: jv.x, y: jv.y, id: joyId });
-renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; });
+renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; e.preventDefault(); }, { passive: false });
 renderer.domElement.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) {
     yaw -= (t.clientX - lastX) * 0.005; pitch = Math.max(-1.4, Math.min(1.4, pitch - (t.clientY - lastY) * 0.005));
     lastX = t.clientX; lastY = t.clientY;
   }
-});
+  e.preventDefault();
+}, { passive: false });
 renderer.domElement.addEventListener('touchend', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
 });
@@ -912,6 +920,11 @@ if (qs.get('shot')) overlay.classList.add('hidden');
 if (qs.has('pitch')) pitch = parseFloat(qs.get('pitch'));
 if (qs.get('spawn') === 'fighter') { pos.set(-3.3, FLOOR, -26.0); yaw = Math.PI; } // step 6: inside LEDGER ARCADE
 else if (qs.get('spawn') === 'shooters' || qs.get('spawn') === 'arcade') { pos.set(-5.5, FLOOR, -26.0); yaw = Math.PI; } // back beside the Vault Run cabinet (inside the shop)
+else if (qs.get('goto') === 'portal') { pos.set(-17.6, FLOOR, -12.2); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'lobby2') { pos.set(-27.0, FLOOR, -12.2); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'toolswall') { pos.set(24.9, FLOOR, -11.6); yaw = Math.PI; }
+else if (qs.get('goto') === 'gallery') { pos.set(20.4, FLOOR, 0); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'apartment') { pos.set(0, FLOOR, 26.5); yaw = 0; }
 
 // ---- HUD: mini-map, compass/radar, guide ----
 const mm = document.getElementById('minimap'), mg = mm.getContext('2d');
@@ -948,7 +961,7 @@ function updateHud(t) { const slow = t - (updateHud.l || 0) > 0.1; if (slow) upd
   for (let r = 20; r < C; r += 20) { mg.beginPath(); mg.arc(C, C, r, 0, 7); mg.stroke(); }
   let [px, py] = map(0, 0); mg.beginPath(); mg.arc(px, py, PLAZA_R * S, 0, 7); mg.strokeStyle = '#22f0ff'; mg.lineWidth = 2; mg.stroke();
   towerPts.forEach(p => { const [x, y] = edge(map(p[0], p[1])); mg.fillStyle = '#ff3df0'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); });
-  [[-7, -21, 7, -12, '#ff3df0', 'ARCADE SHOP'], [14, -5.5, 20.5, 5.5, '#7affb0', 'GALLERY'], [-6, 20, 6, 30, '#ffb35c', 'ESCROW PALACE']].forEach(([x0, z0, x1, z1, c, n]) => {
+  [[-7, -29, 7, -20, '#ff3df0', 'ARCADE'], [22, -5.5, 28.5, 5.5, '#7affb0', 'PETAL'], [-6, 28, 6, 38, '#ffb35c', 'PALACE'], [-32.5, -19.4, -18.5, -5.0, '#22f0ff', 'PORTAL']].forEach(([x0, z0, x1, z1, c, n]) => {
     const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(p => map(...p)); mg.beginPath(); pts.forEach(([x, y], k) => k ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.closePath();
     mg.fillStyle = c + '44'; mg.fill(); mg.strokeStyle = c; mg.lineWidth = 1.5; mg.stroke(); const [lx, ly] = map((x0 + x1) / 2, (z0 + z1) / 2); mg.fillStyle = '#fff'; mg.font = 'bold 9px system-ui'; mg.textAlign = 'center'; mg.fillText(n, lx, ly); });
   [['arcade', '#ff3d8a', 'A'], ['fighter', '#ff9a1f', 'F'], ['gallery', '#ffd23d', 'G']].forEach(([k, c, ch]) => { const [x, y] = map(...targets[k]); mg.fillStyle = c; mg.font = 'bold 12px system-ui'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.fill(); mg.fillStyle = '#08041a'; mg.fillText(ch, x, y + 1); });
@@ -1150,6 +1163,19 @@ renderer.setAnimationLoop(() => {
     if (keys.KeyA || keys.ArrowLeft) mx -= 1;
     if (keys.KeyD || keys.ArrowRight) mx += 1;
     mx += jv.x; mz -= jv.y;
+    const pad = pollGamepad();
+    mx += pad.mx; mz += pad.mz;
+    if (pad.lookX || pad.lookY) {
+      yaw -= pad.lookX * 0.045;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch - pad.lookY * 0.035));
+    }
+    if (padEdge(pollGamepad.jump, pad.jump)) ctl.jump();
+    if (padEdge(pollGamepad.use, pad.use)) {
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true }));
+    }
+    if (padEdge(pollGamepad.view, pad.view)) { frontView = false; setView(!thirdPerson); syncViewBtn(); }
+    pollGamepad.jump = pad.jump; pollGamepad.use = pad.use; pollGamepad.view = pad.view;
+    if (pad.any) active = true;
   }
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   const wish = fwd.clone().multiplyScalar(mz).addScaledVector(right, mx);
@@ -1208,8 +1234,8 @@ renderer.setAnimationLoop(() => {
   const pa = pGeo.attributes.position;
   for (let i = 0; i < PN; i++) { let y = pa.getY(i) + dt * (0.6 + (i % 5) * 0.2) * (mS || 0.15); if (y > 25) y = 0; pa.setY(i, y); }
   pa.needsUpdate = true;
-  visorTex.offset.x = -t * 0.5;
-  visorMat.color.setScalar(Math.random() < 0.03 ? 0.6 : 1).multiply(new THREE.Color(0x6ffcff));
+  visorTex.offset.x = mS ? -t * 0.5 : 0;
+  visorMat.color.setScalar(mS && Math.random() < 0.03 ? 0.6 : 1).multiply(new THREE.Color(0x6ffcff));
   chestMat.color.set(CYAN).multiplyScalar(0.6 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3)));
   antTip.visible = Math.sin(t * 4) > -0.3;
   kScreen.material.color.set(CYAN).multiplyScalar(0.8 + 0.3 * Math.sin(t * 3));

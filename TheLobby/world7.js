@@ -9,7 +9,7 @@ const add = (o = {}) => new THREE.MeshBasicMaterial({ transparent: true, blendin
 
 export function buildWorld7(scene, { FLOOR }) {
   const anim = [], U = 3.7; let rainTick = null;
-  const inRoom = p => p.x > -5.9 && p.x < 2.6 && p.z > 20.2 && p.z < 29.8 && p.y > U - 0.1 && p.y < 7.5;
+  const inRoom = p => p.x > -5.9 && p.x < 2.6 && p.z > 28.2 && p.z < 37.8 && p.y > U - 0.1 && p.y < 7.5;
 
   // ---------- 1) apartment room ----------
   // regrade room materials once the Kenney furniture has loaded: no pink/magenta casts, warm whites, honest wood.
@@ -35,26 +35,26 @@ export function buildWorld7(scene, { FLOOR }) {
   };
   setTimeout(regrade, 3500); setTimeout(regrade, 7000);
   // sofa: warm oatmeal fabric (Kenney loungeSofa sits at -1.7, 24.0)
-  setTimeout(() => { const wp = new THREE.Vector3(); scene.traverse(o => { if (!o.isMesh) return; o.getWorldPosition(wp); if (wp.y > U - 0.1 && wp.y < U + 1.4 && Math.abs(wp.x + 1.7) < 1.4 && Math.abs(wp.z - 24.0) < 0.7) { o.material = o.material.clone(); o.material.color.set(0x8a7a66); o.material.roughness = 0.95; } }); }, 7200);
+  setTimeout(() => { const wp = new THREE.Vector3(); scene.traverse(o => { if (!o.isMesh) return; o.getWorldPosition(wp); if (wp.y > U - 0.1 && wp.y < U + 1.4 && Math.abs(wp.x + 1.7) < 1.4 && Math.abs(wp.z - 32.0) < 0.7) { o.material = o.material.clone(); o.material.color.set(0x8a7a66); o.material.roughness = 0.95; } }); }, 7200);
   // visible lamp: glowing shade + bulb + warm pool on the floor
   const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.34, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc27a, toneMapped: false, side: THREE.DoubleSide }));
-  shade.position.set(-3.2, U + 1.55, 26.1); scene.add(shade);
+  shade.position.set(-3.2, U + 1.55, 34.1); scene.add(shade);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c0, toneMapped: false })); bulb.position.copy(shade.position); scene.add(bulb);
-  const lampL = new THREE.PointLight(0xffb46a, 6, 7, 1.8); lampL.position.set(-3.2, U + 1.45, 26.1); scene.add(lampL);
+  const lampL = new THREE.PointLight(0xffb46a, 6, 7, 1.8); lampL.position.set(-3.2, U + 1.45, 34.1); scene.add(lampL);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), add({ map: radial([[0, 'rgba(255,170,90,0.35)'], [0.5, 'rgba(255,140,60,0.18)'], [1, 'rgba(0,0,0,0)']]) }));
-  pool.rotation.x = -Math.PI / 2; pool.position.set(-3.0, U + 0.025, 26.0); scene.add(pool);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(-3.0, U + 0.025, 34.0); scene.add(pool);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial([[0, 'rgba(255,200,130,0.7)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   halo.scale.setScalar(1.6); halo.position.copy(shade.position); scene.add(halo);
   // window neon: a projecting sign just outside the upstairs window (x -4.4..-1.4, y 4.9..6.7, wall z 20)
   const neonTex = ctex(128, 512, (q, w, h) => { q.fillStyle = '#0a0612'; q.fillRect(0, 0, w, h); q.strokeStyle = '#ff3df0'; q.lineWidth = 8; q.shadowColor = '#ff3df0'; q.shadowBlur = 18; q.strokeRect(10, 10, w - 20, h - 20);
     q.fillStyle = '#7ff8ff'; q.shadowColor = '#22f0ff'; q.font = '900 70px system-ui'; q.textAlign = 'center'; 'NOODLE'.split('').forEach((c, i) => q.fillText(c, w / 2, 90 + i * 74)); });
   const neonM = new THREE.MeshBasicMaterial({ map: neonTex, toneMapped: false });
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.8), neonM); sign.position.set(-2.9, 5.9, 17.6); scene.add(sign); const signB = sign.clone(); signB.rotation.y = Math.PI; signB.position.z -= 0.01; scene.add(signB);
-  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.4), new THREE.MeshStandardMaterial({ color: 0x222228, metalness: 0.8, roughness: 0.4 })); bracket.position.set(-2.9, 7.35, 18.8); scene.add(bracket);
-  const neonIn = new THREE.PointLight(0xff3df0, 3, 6, 1.8); neonIn.position.set(-2.9, U + 2.2, 21.0); scene.add(neonIn);
-  const neonCy = new THREE.PointLight(0x22f0ff, 3, 6, 1.8); neonCy.position.set(-2.2, U + 1.6, 21.2); scene.add(neonCy);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.8), neonM); sign.position.set(-2.9, 5.9, 25.6); scene.add(sign); const signB = sign.clone(); signB.rotation.y = Math.PI; signB.position.z -= 0.01; scene.add(signB);
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.4), new THREE.MeshStandardMaterial({ color: 0x222228, metalness: 0.8, roughness: 0.4 })); bracket.position.set(-2.9, 7.35, 26.8); scene.add(bracket);
+  const neonIn = new THREE.PointLight(0xff3df0, 3, 6, 1.8); neonIn.position.set(-2.9, U + 2.2, 29.0); scene.add(neonIn);
+  const neonCy = new THREE.PointLight(0x22f0ff, 3, 6, 1.8); neonCy.position.set(-2.2, U + 1.6, 29.2); scene.add(neonCy);
   const spill = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.8), add({ map: ctex(64, 64, (q) => { const r = q.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(255,80,240,0.8)'); r.addColorStop(0.6, 'rgba(60,220,255,0.35)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(4, 0, 56, 64); q.fillStyle = '#000'; q.fillRect(30, 0, 4, 64); }), opacity: 0.6 }));
-  spill.rotation.x = -Math.PI / 2; spill.position.set(-2.9, U + 0.03, 21.8); scene.add(spill);
+  spill.rotation.x = -Math.PI / 2; spill.position.set(-2.9, U + 0.03, 29.8); scene.add(spill);
   anim.push(t => { // irregular neon flicker (stutter now and then)
     const s = Math.sin(t * 37) * Math.sin(t * 5.3), off = (t % 6.5 > 5.9 && s > 0.2) ? 0.15 : 1, f = off * (0.88 + 0.12 * Math.sin(t * 22));
     neonM.color.setScalar(f * 1.4); neonIn.intensity = 3 * f; neonCy.intensity = 3 * f; spill.material.opacity = 0.6 * f; });
@@ -64,7 +64,7 @@ export function buildWorld7(scene, { FLOOR }) {
   const poolT = radial([[0, 'rgba(255,190,120,0.2)'], [0.6, 'rgba(255,150,80,0.05)'], [1, 'rgba(0,0,0,0)']]);
   const shaftT = ctex(64, 128, (q, w, h) => { for (let y = 0; y < h; y++) { const v = y / h, half = 6 + v * 26, a = 0.28 * (1 - v * 0.8); const g = q.createLinearGradient(32 - half, 0, 32 + half, 0); g.addColorStop(0, 'rgba(255,200,140,0)'); g.addColorStop(0.5, `rgba(255,200,140,${a})`); g.addColorStop(1, 'rgba(255,200,140,0)'); q.fillStyle = g; q.fillRect(0, y, w, 1); } });
   const shaftM = add({ map: shaftT, side: THREE.DoubleSide, opacity: 0.5 });
-  [[-9, -12], [9, -11], [13, -8], [13, 8], [-8, 17], [8, 17]].forEach(([x, z]) => { const lx = x * 0.92, lz = z * 0.92;
+  [[-9, -20], [9, -19], [21, -8], [21, 8], [-8, 25], [8, 25]].forEach(([x, z]) => { const lx = x * 0.92, lz = z * 0.92;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), add({ map: poolT })); p.rotation.x = -Math.PI / 2; p.position.set(lx, FLOOR + 0.03, lz); scene.add(p);
     for (let k = 0; k < 2; k++) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.8), shaftM); sh.position.set(lx, FLOOR + 2.5, lz); sh.rotation.y = k * Math.PI / 2; scene.add(sh); }
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial([[0, 'rgba(255,220,160,0.8)'], [1, 'rgba(0,0,0,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); h.scale.setScalar(1.3); h.position.set(lx, 5.05, lz); scene.add(h); });
@@ -77,10 +77,10 @@ export function buildWorld7(scene, { FLOOR }) {
   anim.push(t => { streakM.opacity = 0.45 + Math.sin(t * 1.3) * 0.1; });
   // roof-vent steam: denser, bigger, lit plume on the arcade roof vent (4.9, 5.4, -18.6) and the street grate
   const puff = radial([[0, 'rgba(255,255,255,0.7)'], [1, 'rgba(255,255,255,0)']]);
-  const sp = []; [[4.9, 5.4, -18.6, 1.0], [-8.6, 0.1, -16.5, 0.7]].forEach(([x, y, z, k]) => { for (let i = 0; i < 18; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xe8dcf0, transparent: true, depthWrite: false, opacity: 0, fog: false })); scene.add(s); sp.push({ s, x, y, z, k, ph: i / 18 * 5 }); } });
+  const sp = []; [[4.9, 5.4, -26.6, 1.0], [-8.6, 0.1, -24.5, 0.7]].forEach(([x, y, z, k]) => { for (let i = 0; i < 18; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xe8dcf0, transparent: true, depthWrite: false, opacity: 0, fog: false })); scene.add(s); sp.push({ s, x, y, z, k, ph: i / 18 * 5 }); } });
   anim.push(t => sp.forEach(({ s, x, y, z, k, ph }) => { const u = ((t + ph) % 5) / 5; s.position.set(x + Math.sin(t * 0.8 + ph * 2) * 0.5 * u + u * 0.8, y + u * 4.2, z + u * 0.6); s.scale.setScalar((0.8 + u * 2.6) * k); s.material.opacity = Math.sin(u * Math.PI) * 0.55 * k; }));
   // (facade window-pane overlay tried and removed: Kenney buildings share one colormap, so panes floated off the facades)
-  // bigger cat on the ESCROW PALACE ledge (world6 places it at -3.2, 3.98, ~19.9)
+  // bigger cat on the ESCROW PALACE ledge (world6 places it at -3.2, 3.98, ~27.98)
   setTimeout(() => scene.traverse(o => { if (o.isGroup && Math.abs(o.position.x + 3.2) < 0.01 && Math.abs(o.position.y - 3.98) < 0.01) { o.scale.setScalar(1.7); o.position.y = 4.05; } }), 500);
 
 
