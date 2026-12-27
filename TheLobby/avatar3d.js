@@ -6,41 +6,16 @@
 import * as THREE from './lib/three.module.js';
 import { nearestMaskPart, buildFeatures, applyTierGlow } from './parts.js';
 import { buildItem, addHat } from './items3d.js'; // step 23
-import { AVATAR_PIPELINE_VERSION, speciesBuilder } from './avatar_species.js?v=2';
+import { AVATAR_PIPELINE_VERSION, SPECIES_PROFILES, SPECIES_GAIT, dressSpecies, speciesOwnsFace, mountAnchors, seatOnAnchors, applyPattern, applyAura, tickAura, materialFor } from './avatar_species.js?v=7';
 export { AVATAR_PIPELINE_VERSION };
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o));
 const S = (r, w = 32, h = 20) => new THREE.SphereGeometry(r, w, h);
 const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 8, 20);
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; return o; };
 const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
-// per-type proportions: head radius, body size, ears, snout, tail, extras
-const T = {
-  bear:     { head: 0.3, body: [0.3, 0.35], ears: 'round', snout: 0.12, tail: 0.08, eye: 'dot' },
-  tiger:    { head: 0.29, body: [0.27, 0.36], ears: 'round', snout: 0.11, tail: 'long', eye: 'dot', stripes: 1 },
-  cat:      { head: 0.29, body: [0.24, 0.32], ears: 'point', snout: 0.07, tail: 'long', eye: 'big', whisk: 1 },
-  dog:      { head: 0.28, body: [0.26, 0.34], ears: 'flop', snout: 0.13, tail: 0.1, eye: 'dot' },
-  ape:      { head: 0.30, body: [0.33, 0.38], ears: 'side', snout: 0.16, tail: 0, eye: 'dot', longArms: 1, brow: 1, muzzle: 1 },
-  bird:     { head: 0.27, body: [0.3, 0.32], ears: null, snout: 'beak', tail: 0, eye: 'big', smallWings: 1 },
-  frog:     { head: 0.33, body: [0.3, 0.28], ears: null, snout: 0, tail: 0, eye: 'frog' },
-  hare:     { head: 0.28, body: [0.25, 0.34], ears: 'hare', snout: 0.11, tail: 'puff', eye: 'big', whisk: 1 },
-  skeleton: { head: 0.28, body: [0.2, 0.38], ears: null, snout: 0, tail: 0, eye: 'socket', bones: 1 },
-  robot:    { head: 0.27, body: [0.28, 0.36], ears: 'bolt', snout: 0, tail: 0, eye: 'visor', metal: 1 },
-  human:    { head: 0.27, body: [0.25, 0.38], ears: 'side', snout: 0, tail: 0, eye: 'dot', hair: 1 },
-  armour:   { head: 0.28, body: [0.26, 0.42], ears: null, snout: 0, tail: 0, eye: 'visor', metal: 1, armour: 1 },
-  alien:    { head: 0.3, body: [0.22, 0.34], ears: 'bolt', snout: 0, tail: 0, eye: 'big', metal: 0 }
-};
-
-// Upright species walk personalities (all-fours retired). Phone-light multipliers only.
-const GAIT = {
-  cat:  { amp: 0.42, bob: 0.035, arm: 0.55, stride: 1.15, hop: 0, style: 'prowl' },
-  bear: { amp: 0.55, bob: 0.07,  arm: 0.9,  stride: 0.75, hop: 0, style: 'lumber' },
-  dog:  { amp: 0.62, bob: 0.055, arm: 0.85, stride: 1.05, hop: 0, style: 'bounce' },
-  tiger:{ amp: 0.5,  bob: 0.045, arm: 0.7,  stride: 1.0,  hop: 0, style: 'prowl' },
-  bird: { amp: 0.35, bob: 0.09,  arm: 0.25, stride: 1.35, hop: 1, style: 'hop' },
-  hare: { amp: 0.48, bob: 0.08,  arm: 0.45, stride: 1.25, hop: 1, style: 'hop' },
-  ape:  { amp: 0.55, bob: 0.05,  arm: 1.1,  stride: 0.9,  hop: 0, style: 'lumber' },
-  default:{ amp: 0.5, bob: 0.05, arm: 0.8, stride: 1, hop: 0, style: 'default' }
-};
+// Per-type proportions come from the v2.0 species module so each silhouette can change alone.
+const T = SPECIES_PROFILES;
+const GAIT = SPECIES_GAIT;
 export const AVATAR_TYPES = ['capsule', ...Object.keys(T)];
 // Step 11: 'capsule' body: smooth upright felt capsule, one top bump, wrap-around face band with strapped shades,
 // stubby legs + chunky sneakers, short arms + mitten gloves. Original design (no backpack, no single-pane visor).
@@ -457,11 +432,22 @@ export function buildAvatar(spec) {
   if (r.userData.tierGlows) { const an = r.userData.animate; r.userData.animate = (t, ...a) => { an(t, ...a); r.userData.tierGlows.forEach(g => g(t)); }; }
   applyVoxelOptIn(r, spec); // opt-in only — default remains armoured humanoid
   if (r && r.userData) r.userData.pipelineVersion = AVATAR_PIPELINE_VERSION;
+  if (r && !r.userData.hatAnchor) {
+    const host = (r.userData.anchors && r.userData.anchors.head && r.userData.anchors.head.obj) || r;
+    const hat = new THREE.Group(); hat.name = 'hatAnchor'; hat.position.set(0, 0.42, 0); host.add(hat);
+    const eye = new THREE.Group(); eye.name = 'eyeAnchor'; host.add(eye);
+    const back = new THREE.Group(); back.name = 'backAnchor'; back.position.set(0, 0.2, -0.28); r.add(back);
+    const hand = new THREE.Group(); hand.name = 'handAnchor'; r.add(hand);
+    const tailA = new THREE.Group(); tailA.name = 'tailAnchor'; tailA.position.set(0, 0.2, -0.3); r.add(tailA);
+    r.userData.hatAnchor = hat; r.userData.eyeAnchor = eye; r.userData.backAnchor = back; r.userData.handAnchor = hand; r.userData.tailAnchor = tailA;
+  }
   return r; }
 function buildAvatarBase(spec) {
-  if (spec.type === 'capsule' || spec.type === 'generic' || spec._avatarType === 'capsule') return buildCapsule(spec);
+  if (spec.type === 'capsule' || spec.type === 'bean' || spec.type === 'generic' || spec._avatarType === 'capsule') return buildCapsule(spec);
   const P = T[spec.type] || T.human, col = spec.colours.body || '#9a9aa0', acc = spec.colours.accent;
-  const m = mat(col, P.armour ? { metalness: 0.55, roughness: 0.32, flatShading: true } : P.metal ? { metalness: 0.35, roughness: 0.3 } : P.bones ? { roughness: 0.7 } : {});
+  const dressed = speciesOwnsFace(spec.type);
+  const tuned = materialFor(spec.material, col);
+  const m = tuned || mat(col, P.armour ? { metalness: 0.55, roughness: 0.32, flatShading: true } : P.metal ? { metalness: 0.55, roughness: 0.28 } : P.bones ? { roughness: 0.7 } : { roughness: 0.78 });
   const dark = mat(shade(col, 0.45)), light = mat(new THREE.Color(col).lerp(new THREE.Color('#fff'), 0.45)), ink = mat('#15151a', { roughness: 0.3 });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.userData.spec = spec; root.userData.pipelineVersion = AVATAR_PIPELINE_VERSION;
   const [br, bl] = P.body, hipY = 0.42, torsoY = hipY + bl / 2 + br * 0.6;
@@ -469,7 +455,7 @@ function buildAvatarBase(spec) {
   const torso = mesh(P.bones ? cap(0.08, bl) : (P.armour ? new THREE.BoxGeometry(br * 1.35, bl * 0.85, br * 0.9) : cap(br, bl * 0.6)), P.bones ? m : m, 0, torsoY, 0); body.add(torso);
   if (P.bones) for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(0.17 - i * 0.015, 0.025, 10, 28, Math.PI * 1.6), m, 0, torsoY + 0.18 - i * 0.09, 0); r.rotation.set(Math.PI / 2, 0, Math.PI * 0.7); body.add(r); }
   else if (!P.metal && !P.armour && spec.type !== 'bean') { const belly = mesh(S(br * 0.8), light, 0, torsoY - 0.02, br * 0.32); belly.scale.set(0.8, 1, 0.5); body.add(belly); }
-  if (P.stripes) for (let i = 0; i < 3; i++) { const s = mesh(new THREE.TorusGeometry(br * 1.0, 0.018, 8, 32), ink, 0, torsoY + 0.12 - i * 0.12, 0); s.rotation.x = Math.PI / 2; s.scale.y = 1.02; body.add(s); }
+  applyPattern(body, spec, br, torsoY);
   // head (bean = head and body are one pod)
   const head = new THREE.Group(); const hr = P.head || 0.3; head.position.set(0, P.head ? torsoY + bl * 0.5 + hr * 0.9 : torsoY + 0.18, P.head ? 0.02 : 0.2); body.add(head);
   if (P.head) {
@@ -484,40 +470,39 @@ function buildAvatarBase(spec) {
   // eyes
   const eyePair = (geo, mt, y, x, z) => [-1, 1].forEach(s => head.add(mesh(geo, mt, s * x, y, z)));
   const helmSoon = P.armour || (spec.features && spec.features.headwear && spec.features.headwear.kind === 'helmet');
-  if (P.eye === 'socket') { eyePair(S(0.07), ink, 0.03, 0.1, fz - 0.03); head.add(mesh(new THREE.ConeGeometry(0.035, 0.06, 3), ink, 0, -0.06, fz)); const jaw = mesh(S(hr * 0.7), m, 0, -hr * 0.55, 0.05); jaw.scale.set(1, 0.5, 0.95); head.add(jaw); }
-  else if (P.eye === 'visor' && !helmSoon) { const v = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 6, 16), new THREE.MeshBasicMaterial({ color: '#5ff8ff', transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.02, fz); v.rotation.z = Math.PI / 2; head.add(v); eyePair(S(0.035), ink, 0.02, 0.09, fz - 0.01); }
-  else if (P.eye === 'visor' && helmSoon) { /* helmet carries the visor — skip soft face visor */ }
-  else if (P.eye === 'frog') { [-1, 1].forEach(s => { const e = mesh(S(0.1), m, s * 0.16, hr * 0.62, 0.12); head.add(e); e.add(mesh(S(0.06), mat('#fff'), 0, 0.01, 0.06)); e.add(mesh(S(0.035), ink, 0, 0.01, 0.105)); }); }
-  else { const r = P.eye === 'big' ? 0.06 : 0.042; eyePair(S(r), ink, 0.04, 0.1, fz); eyePair(S(r * 0.35), mat('#fff', { emissive: '#fff', emissiveIntensity: 0.6 }), 0.06, 0.09, fz + r * 0.8); }
-  // snout / beak
-  if (P.snout === 'beak') { const b = mesh(new THREE.ConeGeometry(0.06, 0.16, 20), mat('#f2a830'), 0, -0.04, fz + 0.06); b.rotation.x = Math.PI / 2; head.add(b); }
-  else if (spec.type === 'hare') { const hare = speciesBuilder('hare'); if (hare) hare.face(head, { hr, fz, fur: m, light, ink }); }
-  else if (P.snout) { const sn = mesh(S(P.snout), light, 0, -0.06, fz - 0.02); sn.scale.set(P.muzzle ? 1.35 : 1.15, P.muzzle ? 0.95 : 0.85, P.muzzle ? 1.25 : 1); head.add(sn); head.add(mesh(S(P.snout * 0.35), ink, 0, -0.03, fz + P.snout * 0.75));
-    if (P.muzzle) { // ape: wider jaw plate + nostril dots
+  if (!dressed && P.eye === 'socket') { eyePair(S(0.07), ink, 0.03, 0.1, fz - 0.03); head.add(mesh(new THREE.ConeGeometry(0.035, 0.06, 3), ink, 0, -0.06, fz)); const jaw = mesh(S(hr * 0.7), m, 0, -hr * 0.55, 0.05); jaw.scale.set(1, 0.5, 0.95); head.add(jaw); }
+  else if (!dressed && P.eye === 'visor' && !helmSoon) { const v = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 6, 16), new THREE.MeshBasicMaterial({ color: '#5ff8ff', transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.02, fz); v.rotation.z = Math.PI / 2; head.add(v); eyePair(S(0.035), ink, 0.02, 0.09, fz - 0.01); }
+  else if (!dressed && P.eye === 'visor' && helmSoon) { /* helmet carries the visor — skip soft face visor */ }
+  else if (!dressed && P.eye === 'frog') { [-1, 1].forEach(s => { const e = mesh(S(0.1), m, s * 0.16, hr * 0.62, 0.12); head.add(e); e.add(mesh(S(0.06), mat('#fff'), 0, 0.01, 0.06)); e.add(mesh(S(0.035), ink, 0, 0.01, 0.105)); }); }
+  else if (!dressed) { const r = P.eye === 'big' ? 0.06 : 0.042; eyePair(S(r), ink, 0.04, 0.1, fz); eyePair(S(r * 0.35), mat('#fff', { emissive: '#fff', emissiveIntensity: 0.6 }), 0.06, 0.09, fz + r * 0.8); }
+  else if (dressed && P.eye !== 'frog' && P.eye !== 'alien' && P.eye !== 'socket' && P.eye !== 'visor' && P.eye !== 'stalk') { const r = P.eye === 'big' ? 0.055 : 0.04; eyePair(S(r), ink, 0.04, 0.1, fz); eyePair(S(r * 0.35), mat('#fff', { emissive: '#fff', emissiveIntensity: 0.55 }), 0.055, 0.09, fz + r * 0.75); }
+  // snout / beak / ears are applied by the species dresser after the limbs exist.
+  if (!dressed && P.snout === 'beak') { const b = mesh(new THREE.ConeGeometry(0.06, 0.16, 20), mat('#f2a830'), 0, -0.04, fz + 0.06); b.rotation.x = Math.PI / 2; head.add(b); }
+  else if (!dressed && P.snout) { const sn = mesh(S(P.snout), light, 0, -0.06, fz - 0.02); sn.scale.set(P.muzzle ? 1.35 : 1.15, P.muzzle ? 0.95 : 0.85, P.muzzle ? 1.25 : 1); head.add(sn); head.add(mesh(S(P.snout * 0.35), ink, 0, -0.03, fz + P.snout * 0.75));
+    if (P.muzzle) {
       const jaw = mesh(S(P.snout * 1.05), light, 0, -0.14, fz - 0.04); jaw.scale.set(1.45, 0.55, 1.1); head.add(jaw);
       [-1, 1].forEach(s => head.add(mesh(S(0.012), ink, s * 0.04, -0.05, fz + P.snout * 0.9)));
     }
   }
-  if (P.brow) { const brw = mesh(new THREE.BoxGeometry(hr * 1.35, 0.045, 0.08), dark, 0, hr * 0.28, fz - 0.02); head.add(brw); }
+  if (!dressed && P.brow) { const brw = mesh(new THREE.BoxGeometry(hr * 1.35, 0.045, 0.08), dark, 0, hr * 0.28, fz - 0.02); head.add(brw); }
   if (P.whisk) [-1, 1].forEach(s => [0, 1].forEach(k => { const w = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 4), ink, s * 0.13, -0.06 + k * 0.03, fz - 0.02); w.rotation.z = Math.PI / 2 + s * (0.1 - k * 0.2); head.add(w); }));
   // ears
-  if (P.ears === 'hare') { const hare = speciesBuilder('hare'); if (hare) hare.ears(head, { hr, fur: m, inner: mat('#e7a0b0', { roughness: 0.7 }) }); }
   [-1, 1].forEach(s => { let e;
-    if (P.ears === 'hare') return;
+    if (dressed || P.ears === 'hare') return;
     if (P.ears === 'round') { e = mesh(S(0.09), m, s * hr * 0.7, hr * 0.75, 0); e.add(mesh(S(0.05), light, 0, 0, 0.04)); }
     else if (P.ears === 'point') { e = mesh(new THREE.ConeGeometry(0.08, 0.17, 24), m, s * hr * 0.55, hr * 0.92, 0); e.rotation.z = -s * 0.3; }
     else if (P.ears === 'flop') { e = mesh(S(0.08), dark, s * hr * 0.9, hr * 0.2, 0); e.scale.set(0.5, 1.4, 0.8); e.rotation.z = s * 0.3; }
     else if (P.ears === 'side') e = mesh(S(0.06), m, s * hr, 0, 0);
     else if (P.ears === 'bolt') { e = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 20), dark, s * hr, 0, 0); e.rotation.z = Math.PI / 2; }
     if (e) { e.userData.ear = 1; head.add(e); } });
-  if (P.metal) { head.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), dark, 0, hr + 0.06, 0)); head.add(mesh(S(0.035), new THREE.MeshBasicMaterial({ color: '#ff5470', toneMapped: false }), 0, hr + 0.15, 0)); }
+  if (P.metal && !dressed) { head.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), dark, 0, hr + 0.06, 0)); head.add(mesh(S(0.035), new THREE.MeshBasicMaterial({ color: '#ff5470', toneMapped: false }), 0, hr + 0.15, 0)); }
   if (P.hair && !spec.features.headwear && !P.armour) { const hcap = mesh(new THREE.SphereGeometry(hr * 1.04, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.45), mat('#3a2a20'), 0, 0.02, -0.02); head.add(hcap); }
   // limbs (pivot groups so they swing) — upright biped only (all-fours reverted 2026-11-05)
   const limb = (x, y, len, r, mt) => { const g = new THREE.Group(); g.position.set(x, y, 0); const l = mesh(P.bones ? new THREE.CylinderGeometry(0.025, 0.025, len, 8) : cap(r, len), mt, 0, -len / 2, 0); g.add(l); g.add(mesh(S(r * 1.25), mt, 0, -len - r * 0.3, 0.02)); body.add(g); return g; };
   const armLen = P.longArms ? 0.38 : 0.24, shY = torsoY + bl * 0.25;
   const arms = [-1, 1].map(s => { const a = limb(s * (br + 0.03), shY, armLen, 0.06, m); a.rotation.z = s * 0.25; return a; });
   const legs = [-1, 1].map(s => limb(s * br * 0.45, hipY, hipY - 0.12, 0.075, P.bones ? m : dark));
-  if (spec.type === 'hare') { const hare = speciesBuilder('hare'); if (hare) hare.paws(arms, legs, m, light); }
+  const dressedTail = dressed ? dressSpecies(spec.type, { head, body, arms, legs, hr, br, fz, hipY, torsoY, fur: m, light, dark, ink, spec, tail: null }) : null;
   // Space-armour plating: ONLY when type=armour (explicit ranger/zerp / Helmet+Body-Armor).
   // Never from vest/jacket/shirt/camo — those use the clothing pass below.
   if (P.armour) {
@@ -570,8 +555,7 @@ function buildAvatarBase(spec) {
   // ear pivots ONLY (never eyes/snout/antenna — those looked 'disconnected')
   const earSprings = []; head.children.forEach(ch => { if (ch.userData && ch.userData.ear) earSprings.push({ o: ch, x: 0, v: 0, z0: ch.rotation.z }); });
   // tail
-  let tail = null; if (P.tail === 'puff') { const hare = speciesBuilder('hare'); tail = hare ? hare.tail(body, { hipY, br, fur: m, light }) : null; }
-  else if (P.tail) { tail = new THREE.Group(); tail.position.set(0, hipY + 0.05, -br * 0.9); body.add(tail);
+  let tail = dressedTail; if (!tail && P.tail && P.tail !== 'puff' && P.tail !== 'dragon' && P.tail !== 'fan') { tail = new THREE.Group(); tail.position.set(0, hipY + 0.05, -br * 0.9); body.add(tail);
     if (P.tail === 'long') { const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.12, -0.18), new THREE.Vector3(0, 0.38, -0.24)]); tail.add(mesh(new THREE.TubeGeometry(curve, 20, 0.035, 10), P.stripes ? m : m)); }
     else tail.add(mesh(S(P.tail), light)); }
   // ---- distinct-feature attachments ----
@@ -586,7 +570,7 @@ function buildAvatarBase(spec) {
     const armyHelm = isHelm && !P.armour && (F.headwear.style === 'army' || /soldier|military|army|combat|camo/.test(String(F.headwear.from || '').toLowerCase()));
     const hm = mat(hc, kind === 'crown' ? { metalness: 0.9, roughness: 0.25, color: F.headwear.colour || '#e0b040' } : isHelm ? { metalness: 0.58, roughness: 0.3, flatShading: true } : { roughness: 0.85 });
     const hat = new THREE.Group(); hat.userData.stage = 2; hat.name = 'headwear'; hat.userData.kind = kind; hat.position.y = topY - 0.04; head.add(hat);
-    if (spec.type === 'hare') { const hare = speciesBuilder('hare'); if (hare) hare.hat(hat, hr); }
+    if (spec.type === 'hare') hat.scale.setScalar(0.72);
     if (kind === 'crown') { hat.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 32, 1, true), hm, 0, 0.04, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = mesh(new THREE.ConeGeometry(0.03, 0.08, 12), hm, Math.sin(a) * 0.15, 0.11, Math.cos(a) * 0.15); hat.add(c); } }
     else if (kind === 'cap') { hat.add(mesh(new THREE.SphereGeometry(hr * 0.85, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hm)); const bill = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 32, 1, false, -Math.PI / 2, Math.PI), hm, 0, 0.01, 0.12); hat.add(bill); }
     else if (String(kind).startsWith('hair_') || kind === 'hair') {
@@ -807,13 +791,16 @@ function buildAvatarBase(spec) {
     if (spec.type === 'bean') head.add(mesh(S(0.03), mat('#f4f4ee'), 0, -0.07, fz + 0.06)); } // white seedling dot
   let wings = null; if (F.wings || P.smallWings) { wings = [-1, 1].map(s => { const g = new THREE.Group(); g.name = 'ability-wings'; g.userData.abilityPart = 'wings'; g.position.set(s * br * 0.6, torsoY + 0.1, -br * 0.7); body.add(g);
       const big = !!F.wings, w = mesh(S(big ? 0.28 : 0.14, 24, 16), mat(F.wings && F.wings.colour || (big ? '#f4f4f8' : col), { roughness: 0.6, side: THREE.DoubleSide }), s * (big ? 0.26 : 0.1), big ? 0.1 : -0.05, 0);
-      w.scale.set(1, big ? 0.55 : 1.2, 0.12); w.rotation.z = s * 0.4; g.add(w); return g; }); }
+      w.scale.set(1, big ? 0.55 : 1.2, 0.12); w.rotation.z = s * 0.4; if (spec.type === 'dragon') w.material = mat(col, { roughness: 0.55 }); g.add(w); return g; }); }
   { const V3 = (x, y, z) => new THREE.Vector3(x, y, z), hs = hr / 0.18; // step 13f: attach points for the generic trait builder
     root.userData.anchors = { head: { obj: head, pos: V3(0, hr * 0.82, 0), s: hs }, face: { obj: head, pos: V3(0, 0.02, hr * 0.98), s: hr / 0.2 }, neck: { obj: body, pos: V3(0, head.position.y - hr * 0.85, 0), s: Math.max(0.6, br / 0.21) },
       chest: { obj: body, pos: V3(0, torsoY, br * 0.97), s: 1 }, back: { obj: body, pos: V3(0, torsoY + 0.05, -br * 1.02), s: 1.1 }, tail: { obj: body, pos: V3(0, hipY + 0.05, -br * 0.95), s: 1 }, waist: { obj: body, pos: V3(0, hipY + 0.08, 0), r: br * 1.02 },
       wrists: arms.map(g => ({ obj: g, pos: V3(0, -armLen * 0.82, 0), s: 0.85 })), hands: arms.map(g => ({ obj: g, pos: V3(0, -armLen - 0.03, 0.02), s: 0.9 })), ankles: legs.map(g => ({ obj: g, pos: V3(0, -(hipY - 0.12) + 0.03, 0), s: 1 })) };
     const hk = F.headwear && ({ crown: 'crown', cap: 'cap', hat: 'tophat', helmet: 'helmet', skull_hat: 'skull_hat', hair_spiky: 'hair', hair_afro: 'hair', hair_mohawk: 'hair', hair_long: 'hair', hair_buns: 'hair', hair_tufts: 'hair', eyemask: 'mask', headband: 'headband', bandana: 'bandana', headwrap: 'headwrap', ears: 'ears', halo: 'halo', goggles: 'eyewear' }[F.headwear.kind] || F.headwear.kind);
-    root.userData.native = [...(hk ? [hk] : []), ...(F.neckwear ? ['scarf'] : []), ...(F.eyewear ? ['eyewear'] : []), ...(F.mask && !P.bones ? ['mask'] : []), ...(F.wings ? ['wings'] : []), ...(P.tail ? ['tail'] : [])]; }
+    root.userData.native = [...(hk ? [hk] : []), ...(F.neckwear ? ['scarf'] : []), ...(F.eyewear ? ['eyewear'] : []), ...(F.mask && !P.bones ? ['mask'] : []), ...(F.wings ? ['wings'] : []), ...(P.tail ? ['tail'] : [])];
+    mountAnchors(root, { head, body, arms, hr, br, fz, type: spec.type });
+    seatOnAnchors(root);
+    applyAura(root, spec); }
   // tier glow ring (stored for later perks; subtle visual only)
   const tierCol = { Rare: '#5fb8ff', Legendary: '#ffcc55', Epic: '#c07bff' }[spec.tier];
   if (tierCol) { const r = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 40), new THREE.MeshBasicMaterial({ color: tierCol, transparent: true, opacity: 0.5, toneMapped: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; root.add(r); }
@@ -856,7 +843,8 @@ function buildAvatarBase(spec) {
     const crouch = gait.style === 'prowl' ? 0.03 * Math.min(1, mv) : 0;
     body.position.y -= crouch;
     // pounce: hold jump briefly while grounded+moving = crouch then spring (animals only)
-    const animal = /^(cat|dog|tiger|bear|ape|bird|hare)$/.test(spec.type);
+    const animal = /^(cat|dog|tiger|bear|ape|bird|hare|dragon|frog)$/.test(spec.type);
+    tickAura(root, t);
     if (animal && ctl && ctl.grounded && B.jump > 0.4 && mv > 0.15) pounceT = Math.min(0.22, pounceT + dt);
     else pounceT = Math.max(0, pounceT - dt * 2);
     if (pounceT > 0.02) {

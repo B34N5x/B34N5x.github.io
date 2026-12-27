@@ -2,7 +2,7 @@
 // Step 14: read-only NFT look-up (button "Load my NFTs"; Xaman sign-in path only runs if a sign-in server exists) (Testnet). Address lives in a JS variable ONLY (no localStorage/sessionStorage/IndexedDB/cookies).
 // Address lookup: read-only account_nfts on Testnet + Mainnet (xrplcluster, fallback s1.ripple) in parallel; memory only, no signing, no tx.
 // Never signs anything except the server-created SignIn payload. No seeds, no keys, no funds.
-import { applyCollectionAvatar } from './main.js?v=114'; // same URL as index.html so it's one module instance
+import { applyCollectionAvatar } from './main.js?v=119'; // same URL as index.html so it's one module instance
 const WS = 'wss://s.altnet.rippletest.net:51233', MAINNET = ['wss://xrplcluster.com', 'wss://s1.ripple.com'];
 const DEMO_ADDR = 'rDEMOxTestnetB34N5notReal000000'; // fake, display only
 let address = null; // memory only; gone on reload

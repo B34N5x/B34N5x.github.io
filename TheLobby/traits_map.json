@@ -1,5 +1,5 @@
 {
-  "about": "Data-driven trait keyword map (taxonomy 2026-11-04). Add a body type or feature by adding keywords here; no code change needed. Matching: trait values, then trait_type category synonyms, then name/description/collection. Fuzzy whole-word + light stem. Never stores wallet data.",
+  "about": "Trait Builder v2.0 keyword map. Species matching scores the longest keyword across trait values, trait names, NFT name, description, and collection. Fuzzy whole-word + light stem. Never stores wallet data.",
   "types": {
     "capsule": [
       "bean",
@@ -14,7 +14,11 @@
       "bones",
       "undead",
       "zombie",
-      "skel"
+      "skel",
+      "skeletons",
+      "skull",
+      "skulls",
+      "bonesy"
     ],
     "robot": [
       "robot",
@@ -24,18 +28,26 @@
       "cyborg",
       "droid",
       "soldier",
-      "automaton"
+      "automaton",
+      "robots",
+      "mechs",
+      "machine"
     ],
     "tiger": [
       "tiger",
-      "tigress"
+      "tigress",
+      "tigers"
     ],
     "cat": [
       "cat",
       "kitty",
       "kitten",
       "feline",
-      "neko"
+      "neko",
+      "cats",
+      "kittens",
+      "felines",
+      "tabby"
     ],
     "bear": [
       "bear",
@@ -43,7 +55,9 @@
       "grizzly",
       "teddy",
       "fuzzybear",
-      "bears"
+      "bears",
+      "pandas",
+      "polar"
     ],
     "dog": [
       "dog",
@@ -52,7 +66,13 @@
       "shiba",
       "doge",
       "wolf",
-      "fox"
+      "fox",
+      "dogs",
+      "pups",
+      "wolves",
+      "foxes",
+      "hound",
+      "canine"
     ],
     "ape": [
       "ape",
@@ -62,7 +82,11 @@
       "orangutan",
       "apes",
       "mutant ape",
-      "mutant apes"
+      "mutant apes",
+      "monkeys",
+      "gorillas",
+      "chimpanzee",
+      "primate"
     ],
     "bird": [
       "bird",
@@ -71,12 +95,23 @@
       "crow",
       "penguin",
       "duck",
-      "phoenix"
+      "phoenix",
+      "birds",
+      "owls",
+      "ducks",
+      "eagle",
+      "hawk",
+      "avian"
     ],
     "frog": [
       "frog",
       "toad",
-      "pepe"
+      "pepe",
+      "frogs",
+      "toads",
+      "amphibian",
+      "amphibians",
+      "pollywog"
     ],
     "hare": [
       "hare",
@@ -88,7 +123,8 @@
       "jackrabbit",
       "jackrabbits",
       "cottontail",
-      "cottontails"
+      "cottontails",
+      "leveret"
     ],
     "human": [
       "human",
@@ -99,7 +135,9 @@
       "boy",
       "girl",
       "male",
-      "female"
+      "female",
+      "humans",
+      "humanoid"
     ],
     "armour": [
       "armour",
@@ -119,14 +157,17 @@
     "snail": [
       "snail",
       "slug",
-      "escargot"
+      "escargot",
+      "snails"
     ],
     "alien": [
       "alien",
       "extraterrestrial",
       "ufo",
       "martian",
-      "xenomorph"
+      "xenomorph",
+      "aliens",
+      "grey alien"
     ],
     "generic": [
       "generic",
@@ -138,7 +179,21 @@
     "bean": [
       "bean",
       "beans",
-      "b34n5"
+      "b34n5",
+      "b34n5 bean"
+    ],
+    "dragon": [
+      "dragon",
+      "dragons",
+      "drake",
+      "wyvern",
+      "reptile",
+      "reptiles",
+      "lizard",
+      "lizards",
+      "serpent",
+      "dino",
+      "dinosaur"
     ]
   },
   "features": {
@@ -156,14 +211,22 @@
         "sombrero",
         "wizard hat",
         "knit",
-        "knitted"
+        "knitted",
+        "wizard",
+        "witch hat",
+        "chef hat",
+        "sun hat",
+        "straw hat",
+        "topper"
       ],
       "cap": [
         "cap",
         "snapback",
         "baseball",
         "backwards hat",
-        "flat cap"
+        "flat cap",
+        "trucker",
+        "dad hat"
       ],
       "crown": [
         "crown",
@@ -171,7 +234,9 @@
         "laurel",
         "king",
         "queen",
-        "royal"
+        "royal",
+        "coronet",
+        "diadem"
       ],
       "helmet": [
         "helmet",
@@ -191,7 +256,9 @@
         "military helmet",
         "army helmet",
         "combat helmet",
-        "shudder"
+        "shudder",
+        "knight helmet",
+        "visor helm"
       ],
       "hair_spiky": [
         "spiky",
@@ -312,7 +379,10 @@
         "vr",
         "eye patch",
         "goggles",
-        "welding"
+        "welding",
+        "sun glasses",
+        "spectacles",
+        "monocle"
       ]
     },
     "wings": {
@@ -514,6 +584,114 @@
         "shoulder bag",
         "army bag"
       ]
+    },
+    "mouth": {
+      "smile": [
+        "smile",
+        "smiling",
+        "grin",
+        "happy"
+      ],
+      "frown": [
+        "frown",
+        "sad",
+        "angry"
+      ],
+      "fangs": [
+        "fang",
+        "fangs",
+        "teeth",
+        "grill",
+        "gold teeth"
+      ],
+      "open": [
+        "open mouth",
+        "tongue",
+        "tongue out"
+      ],
+      "moustache": [
+        "moustache",
+        "mustache",
+        "stache"
+      ]
+    },
+    "pattern": {
+      "stripes": [
+        "stripe",
+        "stripes",
+        "striped",
+        "tiger stripe"
+      ],
+      "spots": [
+        "spot",
+        "spots",
+        "spotted",
+        "polka",
+        "polka dot",
+        "dalmatian"
+      ],
+      "camo": [
+        "camo",
+        "camouflage"
+      ]
+    },
+    "material": {
+      "fur": [
+        "fur",
+        "furry",
+        "plush",
+        "fuzzy",
+        "wool"
+      ],
+      "metal": [
+        "metal",
+        "metallic",
+        "steel",
+        "iron",
+        "chrome"
+      ],
+      "gold": [
+        "gold",
+        "golden",
+        "gilded"
+      ],
+      "neon": [
+        "neon",
+        "glow",
+        "glowing",
+        "emissive"
+      ]
+    },
+    "held": {
+      "blade": [
+        "sword",
+        "blade",
+        "katana",
+        "dagger",
+        "axe",
+        "scythe",
+        "saber",
+        "sabre"
+      ],
+      "staff": [
+        "staff",
+        "wand",
+        "scepter",
+        "sceptre",
+        "cane",
+        "baton",
+        "wizard staff",
+        "magic wand"
+      ],
+      "ranged": [
+        "blaster",
+        "gun",
+        "laser gun",
+        "bow",
+        "crossbow",
+        "rifle",
+        "pistol"
+      ]
     }
   },
   "colours": {
@@ -579,7 +757,9 @@
     "alien": "#7dffb3",
     "generic": "#6a7ad8",
     "snail": "#c9a070",
-    "armour": "#ef8a2e"
+    "armour": "#ef8a2e",
+    "dragon": "#3f8f62",
+    "bean": "#b07a4a"
   },
   "bodyTraits": [
     "fur",
@@ -589,7 +769,11 @@
     "color",
     "base",
     "coat",
-    "palette"
+    "palette",
+    "material",
+    "hide",
+    "scales",
+    "plumage"
   ],
   "movement": {
     "about": "Step 13e: creature movement profiles (data-driven). Multipliers on the controller defaults. quad = four-legged (STANCE toggle). boost = Legendary-only cosmetic lobby boost (HUD toggle).",
@@ -784,6 +968,32 @@
         "name": "SUIT BOOST",
         "speed": 1.45,
         "fx": "streak"
+      }
+    },
+    "dragon": {
+      "speed": 1.05,
+      "jump": 1.15,
+      "gravity": 0.75,
+      "glide": 0.55,
+      "stride": 1.05,
+      "weight": 0.85,
+      "boost": {
+        "name": "WING LIFT",
+        "speed": 1.45,
+        "glide": 0.85,
+        "fx": "ember"
+      }
+    },
+    "hare": {
+      "speed": 1.12,
+      "jump": 1.35,
+      "stride": 1.25,
+      "weight": 0.8,
+      "boost": {
+        "name": "HOP",
+        "speed": 1.4,
+        "jump": 1.3,
+        "fx": "dust"
       }
     }
   },

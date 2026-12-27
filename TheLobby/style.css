@@ -289,6 +289,8 @@ body.touch #tpad,.lay-touch #tpad,#tpad.tp-lobby{display:block!important}
 .nftpick-drop:hover,.nftpick-drop:focus-visible{border-color:#7fe6ff;outline:none}
 .nftpick-strip{display:flex;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin:0 0 6px;touch-action:pan-x}
 .nftpick-strip .nftpick-tile{flex:0 0 auto;width:104px;scroll-snap-align:start;min-height:44px}
+.sample-strip .sample-tile{width:auto;min-width:108px;padding:10px 12px;border-radius:10px;border:1px solid #22f0ff66;background:#140c2a;color:#dff;font:600 12px/1.2 sans-serif;cursor:pointer;touch-action:manipulation}
+.sample-strip .sample-tile:hover,.sample-strip .sample-tile:focus-visible{border-color:#7fe6ff;outline:none}
 .nftpick-grid{max-height:min(55vh,480px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:4px}
 .nftpick-tile{min-height:44px;touch-action:manipulation}
 .nftpick-lobby{margin-top:10px;border-top:1px solid #22f0ff33;padding-top:8px;font-size:12px}

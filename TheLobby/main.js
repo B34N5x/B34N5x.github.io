@@ -1,7 +1,7 @@
 // (c) 2026 B34N5x. All rights reserved. Third-party code under its own licence (see credits.txt).
 import { initDayCycle } from './daycycle.js?v=5';
 import { addComingSoon } from "./comingsoon.js?v=2";
-import { traitsFromSpec, toQuery } from './traitfx.js';
+import { traitsFromSpec, toQuery } from './traitfx.js?v=2';
 // reload = clean state: drop any old persisted skin/collection keys
 try { ['ledgerSkin', 'ledgerCollection'].forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); }); } catch (e) { /* storage blocked */ }
 // B34N5 Lobby - step 1b. Soft modern plaza + "Default Ledger Player" avatar.
@@ -15,8 +15,8 @@ import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
 import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
-import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=35';
-import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=52';
+import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=37';
+import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=57';
 window.__AVATAR_PIPELINE_VERSION = AVATAR_PIPELINE_VERSION;
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
@@ -572,7 +572,7 @@ export async function applyCollectionAvatar(item) {
   if (!item) { skinChar.visible = false; wisp.visible = true; if (window.__wispBlob) window.__wispBlob.visible = true; document.getElementById('skintag').textContent = 'Skin: Drop ▾'; document.getElementById('aura').hidden = true; moves && moves.set(null); abil && abil.set(null); return true; }
   document.getElementById('skintag').textContent = `Skin: ${item.name} ▾`; // in-memory only, never persisted
   const col = collections.find(c => c.items.some(i => i.name === item.name && i.src === item.src)) || (item.issuer && [...collections, ...holderCollections].find(c => c.issuer === item.issuer && (c.taxon == null || c.taxon === item.taxon))) || {}; // v29: My NFTs tiles get their collection's full profile (verified + signature held items + tiers) like the prebuilt path
-  let meta = { name: item.name, attributes: [] }; try { if (item.meta) meta = await (await fetch(item.meta)).json(); } catch (e) { /* no metadata: falls back to art */ }
+  let meta = { name: item.name, attributes: [] }; try { if (item.metaInline) meta = item.metaInline; else if (item.meta) meta = await (await fetch(item.meta)).json(); } catch (e) { /* no metadata: falls back to art */ }
   meta = Object.assign({}, meta, { attributes: [...(meta.attributes || []), ...(col.baseAttributes || [])] });
   await loadTraitMap(); const j = async u => { try { return u ? await (await fetch(u)).json() : null; } catch (e) { return null; } };
   const spec = mergeProfile(readTraits(meta), await j(item.profile), await j(item.profileVerified || col.profileVerified), col.collectionProfile); spec.seed = item.seed || item.name; window.__lastSpec = spec; wornTraits = traitsFromSpec(spec, col.id || col.name);
@@ -753,6 +753,25 @@ function updateSkin(t, dt) {
     const drop = document.createElement('button'); drop.type = 'button'; drop.className = 'nftpick-drop'; drop.textContent = 'Drop (default)';
     drop.addEventListener('click', () => { applyCollectionAvatar(null); tag.textContent = 'Skin: Drop ▾'; panel.classList.remove('on'); });
     panel.append(drop);
+    // Built-in samples so a species can be previewed without pasting a wallet.
+    const samples = [
+      { name: 'Bad Hares', metaInline: { name: 'Bad Hare', collection: { name: 'Bad Hares' }, attributes: [{ trait_type: 'Species', value: 'Hare' }, { trait_type: 'Hat', value: 'Top Hat' }, { trait_type: 'Fur', value: 'Brown' }] } },
+      { name: 'Plush Bear', metaInline: { name: 'Plush Bear', attributes: [{ trait_type: 'Species', value: 'Bear' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Material', value: 'Plush' }] } },
+      { name: 'Cyber Cat', metaInline: { name: 'Cyber Cat', attributes: [{ trait_type: 'Species', value: 'Cat' }, { trait_type: 'Material', value: 'Neon' }, { trait_type: 'Fur', value: 'Grey' }, { trait_type: 'Aura', value: 'Neon' }] } },
+      { name: 'Fox Knight', metaInline: { name: 'Fox Knight', attributes: [{ trait_type: 'Species', value: 'Fox' }, { trait_type: 'Hat', value: 'Helmet' }, { trait_type: 'Fur', value: 'Orange' }] } },
+      { name: 'Frog Wizard', metaInline: { name: 'Frog Wizard', attributes: [{ trait_type: 'Species', value: 'Frog' }, { trait_type: 'Hat', value: 'Wizard Hat' }, { trait_type: 'Skin', value: 'Green' }] } },
+      { name: 'Mech Robot', metaInline: { name: 'Mech Robot', attributes: [{ trait_type: 'Species', value: 'Robot' }, { trait_type: 'Material', value: 'Chrome' }, { trait_type: 'Eyes', value: 'Visor' }] } },
+      { name: 'Dragon', metaInline: { name: 'Dragon', attributes: [{ trait_type: 'Species', value: 'Dragon' }, { trait_type: 'Skin', value: 'Green' }, { trait_type: 'Wings', value: 'Wings' }] } },
+      { name: 'B34N5 Bean', metaInline: { name: 'B34N5 Bean', attributes: [{ trait_type: 'Species', value: 'Bean' }, { trait_type: 'Body', value: 'Tan' }] } }
+    ];
+    const sampleHead = document.createElement('p'); sampleHead.className = 'nftpick-h'; sampleHead.textContent = 'Sample Transformations';
+    const sampleStrip = document.createElement('div'); sampleStrip.className = 'nftpick-strip sample-strip'; sampleStrip.setAttribute('role', 'listbox'); sampleStrip.setAttribute('aria-label', 'Sample Transformations');
+    samples.forEach(s => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'nftpick-tile sample-tile'; b.textContent = s.name;
+      b.addEventListener('click', () => { applyCollectionAvatar({ name: s.name, metaInline: s.metaInline, seed: s.name }); tag.textContent = `Skin: ${s.name} ▾`; panel.classList.remove('on'); });
+      sampleStrip.append(b);
+    });
+    panel.append(sampleHead, sampleStrip);
     if (!mine.length) {
       const hint = document.createElement('p'); hint.className = 'nftpick-hint';
       hint.textContent = 'Use Load my NFTs (top-right) and paste a public wallet address to list your NFTs. Nothing is stored — cleared on reload.';
