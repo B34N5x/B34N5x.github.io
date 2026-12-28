@@ -3,7 +3,8 @@
 // Once per session (sessionStorage 'introSeen' only). Skipped for prefers-reduced-motion. Skip button always visible. Music via intro_audio.js (procedural).
 (() => {
   let seen = false; try { seen = sessionStorage.getItem('introSeen') === '1'; } catch {}
-  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]nointro/.test(location.search)) return;
+  const reduce = typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (seen || reduce || /[?&]nointro/.test(location.search)) return;
   const D = 6200, wrap = document.createElement('div'); wrap.id = 'intro';
   const cv = document.createElement('canvas'), sk = document.createElement('button');
   sk.type = 'button'; sk.id = 'introSkip'; sk.textContent = 'Skip ›'; sk.setAttribute('aria-label', 'Skip intro');

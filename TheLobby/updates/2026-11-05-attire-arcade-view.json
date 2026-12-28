@@ -15,7 +15,7 @@
   "rollback": "a3daf2f",
   "tests": "test:verify PASS (attire + arcade_session + viewbtn + logged + taxonomy)",
   "logged_scenarios_verified": [
-    "Power Zerp upright armour (not bean)",
+    "armour collectible upright armour (not bean)",
     "upright only / no all-fours",
     "body parts attached (anchors)",
     "armour only when traits show armour",
@@ -29,14 +29,14 @@
     "View HUD button beside special-move"
   ],
   "scores_before_after": {
-    "Power Zerp #5005": "8.5 -> 8.5",
-    "Power Zerp #377": "8.5 -> 8.5",
-    "Little Ledger #7962": "6.5 -> 8 (army helmet + overalls + purple glasses)",
+    "armour collectible #5005": "8.5 -> 8.5",
+    "armour collectible #377": "8.5 -> 8.5",
+    "sample human #7962": "6.5 -> 8 (army helmet + overalls + purple glasses)",
     "Big Cup of Thanks": "6.5 -> 8 (clown/stache/polka)",
-    "Mutant Apes #6616": "6.5 -> 7.5 (skull_hat mesh + jacket)",
-    "BEAR #108": "7 -> 8.5 (purple eyemask restored)",
-    "PARC Sam Beer": "6.5 -> 7.5 (vest layer, no false eyemask)",
-    "Pixel BEAR #668": "7.5 -> 8.5 (camo + satchel + red mask)"
+    "sample apes #6616": "6.5 -> 7.5 (skull_hat mesh + jacket)",
+    "SAMPLE Card Bear": "7 -> 8.5 (purple eyemask restored)",
+    "sample vest ape": "6.5 -> 7.5 (vest layer, no false eyemask)",
+    "sample pixel bear #668": "7.5 -> 8.5 (camo + satchel + red mask)"
   },
   "shots": [
     "shots/preview/compare/test-grid.png",

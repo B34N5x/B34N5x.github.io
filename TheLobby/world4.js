@@ -112,6 +112,13 @@ export function buildWorld4(scene, { blocks, groundH, FLOOR, colliders = [] }) {
   F('bedDouble', -4.55, 36.1, Math.PI, 1.9, new THREE.Color(0.75, 0.75, 0.72)); F('loungeSofa', -1.7, 32.0, Math.PI, 1.9, new THREE.Color(0.35, 0.45, 0.5)); F('desk', -5.1, 29.9, Math.PI / 2); F('chairDesk', -4.2, 29.9, -Math.PI / 2);
   F('cabinetTelevision', -1.7, 37.4, Math.PI); F('lampRoundFloor', -3.2, 34.1, 0); F('rugRectangle', -1.8, 33.6, 0, 2.6, new THREE.Color(0.38, 0.42, 0.32)); F('pottedPlant', 1.9, 37.3, 0);
   F('bookcaseOpen', -5.5, 32.9, Math.PI / 2); F('tableCoffee', -1.7, 33.6, 0); F('computerScreen', -5.2, 29.9, Math.PI / 2, 1.2 * 1.9 / 1.9);
+  // ground-floor lobby: desk, plant, and bench so the entrance is not an empty hall
+  const G = 0.1;
+  const L = (n, x, z, ry, scale = 1.9, tint = null) => place(scene, `${FU}${n}.glb`, { x, y: G, z, ry, scale, tint });
+  L('desk', -3.3, 31.1, Math.PI); L('chairDesk', -3.3, 30.2, 0); L('pottedPlant', -5.1, 29.4, 0);
+  L('bench', -3.4, 35.6, 0, 1.9, new THREE.Color(0.55, 0.42, 0.32)); L('rugRounded', -2.2, 32.8, 0, 2.2, new THREE.Color(0.45, 0.32, 0.28));
+  L('lampRoundFloor', -5.0, 35.8, 0); L('plantSmall2', 1.6, 29.3, 0, 1.6);
+  colliders.push({ x: -3.3, z: 31.1, r: 0.7 }, { x: -5.1, z: 29.4, r: 0.35 }, { x: -3.4, z: 35.6, r: 0.55 });
 }
 
 // ---- Easter eggs (subtle, original; list kept privately in EASTER_EGGS.md) ----

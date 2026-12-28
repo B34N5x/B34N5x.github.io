@@ -64,6 +64,11 @@ export function buildFeatures(root, detected) { // places the closest part for e
   if (!A) return report;
   for (const f of detected || []) { const m = partFor(f); if (!m) { report.push({ seen: f.name, from: f.from, status: 'no part' }); continue; } const P = m.part;
     if (native.includes(P.id)) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'native' }); continue; }
+    const built = root.userData.spec && root.userData.spec.features;
+    if (built && P.slot === 'head' && built.headwear) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'native-headwear' }); continue; }
+    if (built && P.slot === 'face' && built.eyewear) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'native-eyewear' }); continue; }
+    if (built && P.slot === 'neck' && built.neckwear) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'native-neckwear' }); continue; }
+    if (built && P.id === 'wings' && built.wings) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'native-wings' }); continue; }
     if (done.has(P.id)) { report.push({ seen: f.name, from: f.from, part: P.id, status: 'dup' }); continue; } done.add(P.id);
     const pts = A[P.slot] || (P.slot === 'tail' ? A.back : null) || A.chest; if (!pts) { report.push({ seen: f.name, part: P.id, status: 'no anchor' }); continue; }
     let glow = null; (Array.isArray(pts) ? pts : [pts]).forEach((ap, i) => { const o = P.build(ap.s || 1, f.colour || P.tint); if (f.tier && /Legendary|Epic|Rare/.test(f.tier)) { (root.userData.pendingGlow = root.userData.pendingGlow || []).push([o, f.tier, f.colour || P.tint, report.length + i + 1]); glow = { steady: f.tier !== 'Rare', period: glowPeriod(report.length + i + 1) }; } if (P.ringScale) o.scale.set(ap.r, ap.r, ap.r * 0.6); o.position.add(ap.pos); if (ap.rotY) o.rotation.y += ap.rotY; if (ap.flip && i) o.scale.x *= -1; ap.obj.add(o); });

@@ -9,7 +9,7 @@ const TOOLS = [
 ];
 
 // South exterior of Petal & Pixel (LOTS.florist z0 = -5.5, x0 = 22). Panels face -Z.
-const WALL_Z = -5.58;
+const WALL_Z = -5.78;
 const XS = [26.65, 24.9, 23.15];
 const STAND = { x: 24.9, z: -11.6, yaw: Math.PI };
 
@@ -125,7 +125,7 @@ function openTool(tool) {
   ov.classList.add('on');
   document.body.classList.add('toolov-on');
   // Load the framed tool after the overlay is visible so its enter animation is not left at opacity 0.
-  if (tool.frame) requestAnimationFrame(() => requestAnimationFrame(() => { frame.src = tool.url; }));
+  if (tool.frame) setTimeout(() => { frame.src = tool.url; }, 40);
 }
 
 function nearest(pos) {

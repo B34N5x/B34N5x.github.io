@@ -325,7 +325,7 @@ export function applyStyle(root, style) {
   root.userData.style = style || '3d_art'; return root;
 }
 
-/* Opt-in voxel Power Zerp experiment (Beans 2026-11-05): each opaque NFT pixel →
+/* Opt-in voxel armour collectible experiment (Beans 2026-11-05): each opaque NFT pixel →
    a small cube via InstancedMesh (~1 draw call). Background (corner colour) culled.
    Rides the armoured humanoid so limbs still walk. Never the default path —
    pass spec.voxel = { image|canvas|imageData, depth?, cell?, bgTol?, maxSide? }
@@ -553,7 +553,7 @@ function buildAvatarBase(spec) {
       boot.add(mesh(new THREE.BoxGeometry(0.18, 0.1, 0.26), trim, 0, 0.02, 0.02));
       boot.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.14), amDark, 0, 0.08, -0.02)); // ankle seal
     });
-    // Extra collar ring + chest trim lines from art (Power Zerp panel seams)
+    // Extra collar ring + chest trim lines from art (armour collectible panel seams)
     body.add(mesh(new THREE.TorusGeometry(br * 0.55, 0.025, 8, 24), mat('#141418', { metalness: 0.7, roughness: 0.25, flatShading: true }), 0, torsoY + bl * 0.38, br * 0.08));
     [-1, 1].forEach(s => body.add(mesh(new THREE.BoxGeometry(0.025, bl * 0.35, 0.04), amDark, s * br * 0.55, chestY, br * 0.55)));
     root.userData.armourPlates = 1;
@@ -661,7 +661,7 @@ function buildAvatarBase(spec) {
       brim.userData.helmet = 1; hat.add(brim);
       // Chin strap nubs
       [-1, 1].forEach(s => hat.add(mesh(new THREE.BoxGeometry(0.03, 0.08, 0.03), hmDark, s * hr * 0.85, -hr * 0.15, hr * 0.2)));
-      // Side X mark (Little Ledger etc.)
+      // Side X mark (sample human etc.)
       hat.add(mesh(new THREE.BoxGeometry(0.06, 0.02, 0.02), mat('#f2f2ee'), hr * 0.7, hr * 0.25, hr * 0.55));
       hat.add(mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), mat('#f2f2ee'), hr * 0.7, hr * 0.25, hr * 0.55));
       hat.userData.helmet = 1;
@@ -686,7 +686,7 @@ function buildAvatarBase(spec) {
       const vis = mesh(new THREE.BoxGeometry(Math.max(0.36, hr * 1.55), Math.max(0.11, hr * 0.42), 0.08), visMat, 0, hr * 0.08, hr * 0.88);
       hat.add(vis);
       for (let i = -2; i <= 2; i++) hat.add(mesh(new THREE.BoxGeometry(0.016, hr * 0.28, 0.025), crest, i * 0.048, hr * 0.08, hr * 0.94));
-      // Twin crest horns (Champion / Power Zerp silhouette)
+      // Twin crest horns (Champion / armour collectible silhouette)
       [-1, 1].forEach(s => {
         const horn = mesh(new THREE.ConeGeometry(0.048, 0.34, 6), crest, s * hr * 0.42, hr * 1.05, -0.02);
         horn.rotation.z = s * 0.28; horn.rotation.x = -0.22; hat.add(horn);

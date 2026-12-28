@@ -1,0 +1,42 @@
+{
+  "schema": "ipfs://QmNpi8rcXEkohca8iXu7zysKKSJYqCvBJn3xJwga8jXqWU",
+  "nftType": "art.v0",
+  "external_url": "https://www.example.invalid",
+  "name": "armour collectible #5005",
+  "description": "armour collectible #5005 is part of armour collectibles Collection, created by sample creator (example.invalid).",
+  "image": "shots/preview/compare/real-armour-hero-5005.png",
+  "collection": {
+    "name": "armour collectibles",
+    "family": "armour collectibles"
+  },
+  "attributes": [
+    {
+      "trait_type": "Helmet",
+      "value": "Champion"
+    },
+    {
+      "trait_type": "Body Armor",
+      "value": "Signal"
+    },
+    {
+      "trait_type": "Color",
+      "value": "Orange"
+    },
+    {
+      "trait_type": "Attack",
+      "value": "2"
+    },
+    {
+      "trait_type": "Defense",
+      "value": "3"
+    },
+    {
+      "trait_type": "Health",
+      "value": "5"
+    },
+    {
+      "trait_type": "Magic",
+      "value": "5"
+    }
+  ]
+}

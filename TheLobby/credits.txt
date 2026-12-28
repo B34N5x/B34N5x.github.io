@@ -8,6 +8,9 @@ Third-party credits and licences
 | three.js r169 (`lib/three.module.js`, unmodified) | 3D engine | MIT, (c) 2010-2024 Three.js Authors | https://github.com/mrdoob/three.js |
 | three.js r169 add-ons in `lib/addons/` (EffectComposer, RenderPass, UnrealBloomPass, OutputPass, Pass, ShaderPass, MaskPass, CopyShader, LuminosityHighPassShader, OutputShader) | Neon bloom glow | MIT, (c) Three.js Authors | https://github.com/mrdoob/three.js/tree/r169/examples/jsm |
 | three.js r169 `RoundedBoxGeometry` (`lib/addons/geometries/`) | Rounded apartment blocks, balconies, AC units | MIT, (c) Three.js Authors | https://github.com/mrdoob/three.js/tree/r169/examples/jsm/geometries |
+| img2threejs architecture reference by @NickDevFE | Trait Builder v4.0 procedural character and material hierarchy | Apache-2.0 | https://github.com/img2threejs/img2threejs |
+
+3D procedural architecture inspired by img2threejs by @NickDevFE (Apache-2.0). The Lobby Trait Builder adapts that multi-part pivot, socket, and PBR material approach in original B34N5 code. No img2threejs runtime is vendored.
 
 Everything else is original and made in code by B34N5x (All rights reserved, see LICENSE): rolling ground, plaza,
 neon grid shader, night sky, stars, data particles, dark towers, window and billboard textures (original text: LEDGER, B34N5, XRPL//, NODE 11, glyphs), data platforms, crystal trees, portal rings and swirl shader, kiosk,

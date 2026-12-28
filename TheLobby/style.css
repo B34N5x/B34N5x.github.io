@@ -124,6 +124,8 @@ body.noinfo .keys,body.noinfo #keys,body.noinfo #tvhint,body.noinfo .gnote,body.
 #overlay h1.retro{font:700 clamp(34px,9vw,84px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:.06em;text-transform:uppercase;color:transparent;-webkit-text-stroke:2px #ff2a3d;text-shadow:0 0 6px rgba(255,42,61,.9),0 0 22px rgba(255,42,61,.55);padding:.18em .2em;margin:0 auto .3em;max-width:100%;border-top:2px solid #ff2a3d;border-bottom:2px solid #ff2a3d;box-shadow:0 -6px 12px -8px #ff2a3d,0 6px 12px -8px #ff2a3d;display:inline-block;animation:retroGlow 2.4s ease-out both}
 @keyframes retroGlow{from{opacity:0;text-shadow:none;filter:blur(2px)}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#overlay h1.retro{animation:none}}
+html.reduce-motion #overlay h1.retro,html.reduce-motion #skintag{animation:none!important}
+html.reduce-motion #vignette{display:none}
 #overlay .copy{position:static!important;display:block;margin:-.2em 0 .8em;font-size:11px;opacity:.55}
 /* v18c title: chrome->orange/red gradient, italic skew, speed streaks (original; built-in heavy sans) */
 #overlay h1.retro{font:900 italic clamp(34px,9vw,84px)/1.05 Impact,"Arial Black","Helvetica Neue",Arial,sans-serif;letter-spacing:.04em;-webkit-text-stroke:0;color:transparent;background:linear-gradient(180deg,#f4f7fb 0%,#b9c3cf 38%,#ffb347 52%,#ff5a1f 72%,#c8102e 100%);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 0 6px rgba(255,42,61,.55)) drop-shadow(0 0 16px rgba(255,42,61,.3));transform:skewX(-10deg);border:0;box-shadow:none;position:relative;padding:.1em .25em .35em}
@@ -287,16 +289,31 @@ body.touch #tpad,.lay-touch #tpad,#tpad.tp-lobby{display:block!important}
 .nftpick-drop:hover,.nftpick-drop:focus-visible{border-color:#7fe6ff;outline:none}
 .nftpick-strip{display:flex;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin:0 0 6px;touch-action:pan-x}
 .nftpick-strip .nftpick-tile{flex:0 0 auto;width:104px;scroll-snap-align:start;min-height:44px}
+.sample-strip .sample-tile{width:auto;min-width:108px;padding:10px 12px;border-radius:10px;border:1px solid #22f0ff66;background:#140c2a;color:#dff;font:600 12px/1.2 sans-serif;cursor:pointer;touch-action:manipulation}
+.sample-strip .sample-tile:hover,.sample-strip .sample-tile:focus-visible{border-color:#7fe6ff;outline:none}
 .nftpick-grid{max-height:min(55vh,480px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:4px}
 .nftpick-tile{min-height:44px;touch-action:manipulation}
 .nftpick-lobby{margin-top:10px;border-top:1px solid #22f0ff33;padding-top:8px;font-size:12px}
 .nftpick-lobby summary{cursor:pointer;color:#9ee;padding:8px 0;min-height:44px;display:flex;align-items:center;touch-action:manipulation}
 .nftpick-lobby select{width:100%;margin:4px 0 8px;padding:8px;min-height:44px;border-radius:8px;background:#140c2a;color:#fff;border:1px solid #22f0ff}
-#skinpanel{width:min(360px,calc(100vw - 28px));max-height:min(70dvh,560px);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#skinpanel{width:min(380px,calc(100vw - 28px));max-height:min(78dvh,640px);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.skinpreview{margin:8px 0 10px;border:1px solid #22f0ff55;border-radius:12px;background:#100a22;overflow:hidden}
+.avatar-mode{display:flex;gap:6px;padding:8px 8px 0}
+.avatar-mode button{flex:1;min-height:44px;border-radius:10px;border:1px solid #22f0ff66;background:#140c2a;color:#dff;font:600 12px/1.2 sans-serif;cursor:pointer;touch-action:manipulation}
+.avatar-mode button.on,.avatar-mode button[aria-pressed="true"]{border-color:#7fe6ff;background:#1c2a44;color:#fff}
+.skinpreview-label{margin:8px 10px 4px!important;font-size:12px;color:#9ee}
+.skinpreview-canvas{display:block;width:100%;height:180px;touch-action:none;cursor:grab;background:#100a22}
+.trait-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 6px}
+.trait-chip{font:600 11px/1.2 sans-serif;padding:5px 8px;border-radius:999px;border:1px solid #7fe6ff66;background:#1a1233;color:#dff}
+.trait-credit{margin:0 10px 10px!important;font-size:11px;line-height:1.35;color:#9ad7ff;opacity:.9}
 @media (max-width:480px){
-  #skinpanel{width:calc(100vw - 16px);left:8px;right:8px;max-width:none}
+  #skinpanel{width:calc(100vw - 16px);left:8px;right:8px;max-width:none;top:max(52px,calc(8px + env(safe-area-inset-top)));max-height:calc(100dvh - 168px - env(safe-area-inset-bottom));z-index:40}
   .nftpick-strip .nftpick-tile{width:92px}
   .nftpick-grid{grid-template-columns:repeat(2,1fr);max-height:min(50vh,420px)}
+  .skinpreview-canvas{height:200px}
+  .sample-strip{padding-bottom:18px}
+  body:has(#skinpanel.on) #abil,body:has(#skinpanel.on) #hmenu,body:has(#skinpanel.on) #viewbtn,body:has(#skinpanel.on) .rbtn,body:has(#skinpanel.on) #rooms,body:has(#skinpanel.on) #roomchat,body:has(#skinpanel.on) header.top,body:has(#skinpanel.on) #wallet,body:has(#skinpanel.on) #walletBtn,body:has(#skinpanel.on) #hudgear,body:has(#skinpanel.on) #hud,body:has(#skinpanel.on) #hub,body:has(#skinpanel.on) #minimap,body:has(#skinpanel.on) #joy,body:has(#skinpanel.on) #tpad{visibility:hidden!important;pointer-events:none!important}
+  body:has(#skinpanel.on) #hmenu,body:has(#skinpanel.on) #walletBtn,body:has(#skinpanel.on) #hudgear,body:has(#skinpanel.on) #tpad,body:has(#skinpanel.on) #joy{display:none!important}
 }
 
 /* Arcade in-page overlay — keeps lobby (and in-memory Sign-in) alive */

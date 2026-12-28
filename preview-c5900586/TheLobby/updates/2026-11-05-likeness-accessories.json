@@ -13,7 +13,7 @@
   "rollback": "01e442f",
   "tests": "test:verify PASS (taxonomy likeness + test:logged 10 scenarios + armour-only)",
   "logged_scenarios_verified": [
-    "Power Zerp upright armour (not bean)",
+    "armour collectible upright armour (not bean)",
     "upright only / no all-fours",
     "body parts attached (anchors)",
     "armour only when traits show armour",
@@ -25,14 +25,14 @@
     "laser bear eyes trait"
   ],
   "scores_before_after": {
-    "Power Zerp #5005": "8 -> 8.5",
-    "Power Zerp #377": "8 -> 8.5",
-    "Little Ledger #7962": "5 -> 6.5",
+    "armour collectible #5005": "8 -> 8.5",
+    "armour collectible #377": "8 -> 8.5",
+    "sample human #7962": "5 -> 6.5",
     "Big Cup of Thanks": "3 -> 6.5",
-    "Mutant Apes #6616": "4 -> 6.5",
+    "sample apes #6616": "4 -> 6.5",
     "BEAR #108": "6 -> 7",
-    "PARC Sam Beer": "5 -> 6.5",
-    "Pixel BEAR #668": "7 -> 7.5"
+    "sample vest ape": "5 -> 6.5",
+    "sample pixel bear #668": "7 -> 7.5"
   },
   "shots": [
     "shots/preview/compare/test-grid.png",

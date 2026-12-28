@@ -1,0 +1,38 @@
+{
+  "schema": "ipfs://QmNpi8rcXEkohca8iXu7zysKKSJYqCvBJn3xJwga8jXqWU",
+  "nftType": "art.v0",
+  "external_url": "https://example.invalid",
+  "name": "sample human #7962",
+  "description": "sample humans is a collection by XRPL.Love to crowdfund an XRPL Discord Bot for the community.",
+  "image": "shots/preview/compare/real-sample-human-7962.png",
+  "attributes": [
+    {
+      "trait_type": "Head",
+      "value": "Soldier"
+    },
+    {
+      "trait_type": "Glasses",
+      "value": "Retro Glasses"
+    },
+    {
+      "trait_type": "Body",
+      "value": "Gym Leotard"
+    },
+    {
+      "trait_type": "Face",
+      "value": "Normal"
+    },
+    {
+      "trait_type": "Color",
+      "value": "Yellow"
+    },
+    {
+      "trait_type": "Background",
+      "value": "White"
+    }
+  ],
+  "collection": {
+    "name": "sample humans",
+    "family": "XRPL.Love Collections"
+  }
+}

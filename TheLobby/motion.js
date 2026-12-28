@@ -4,7 +4,7 @@
 import * as THREE from './lib/three.module.js';
 
 export function motionScale() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+  if (typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
   if (window.__perf && window.__perf.low) return 0.35;
   return 1;
 }

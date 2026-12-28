@@ -571,7 +571,7 @@ export async function applyCollectionAvatar(item) {
   meta = Object.assign({}, meta, { attributes: [...(meta.attributes || []), ...(col.baseAttributes || [])] });
   await loadTraitMap(); const j = async u => { try { return u ? await (await fetch(u)).json() : null; } catch (e) { return null; } };
   const spec = mergeProfile(readTraits(meta), await j(item.profile), await j(item.profileVerified || col.profileVerified), col.collectionProfile); spec.seed = item.seed || item.name; window.__lastSpec = spec; wornTraits = traitsFromSpec(spec, col.id || col.name);
-  // Opt-in voxel overlay (Power Zerp experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
+  // Opt-in voxel overlay (armour collectible experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
   // Also sample armour helmet/body/visor colours from art so black helmet art => black battle helmet.
   {
     const src = item.src || meta.image || item.image;
@@ -585,7 +585,7 @@ export async function applyCollectionAvatar(item) {
           if (head) {
             if (head.mask && !spec.features.mask && !spec.features.headwear) {
               // Apply only when the stripe looks like a real mask (red/dark/high-chroma band).
-              // Skip blue/cyan pupils (PARC Blue Eyes) and plain fur — keep purple/red hero masks (BEAR).
+              // Skip blue/cyan pupils (sample club Blue Eyes) and plain fur — keep purple/red hero masks (BEAR).
               const mh = head.mask; let apply = false;
               if (mh && mh[0] === '#' && mh.length >= 7) {
                 const r = parseInt(mh.slice(1, 3), 16), g = parseInt(mh.slice(3, 5), 16), b = parseInt(mh.slice(5, 7), 16);

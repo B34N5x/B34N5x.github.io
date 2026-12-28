@@ -7,11 +7,11 @@
   "live_deploy": false,
   "rollback": "f5b9632d0b6716449c249345bdcb0611422533d8",
   "collections_studied": [
-    "XRPL Fuzzybear / Fuzzyverse-class (Background,Fur,Clothes,Eyes,Headwear,Aura)",
+    "XRPL sample bear / sample fur schema-class (Background,Fur,Clothes,Eyes,Headwear,Aura)",
     "XRPL Fuzzy pixel companion (Character,Hat,Accessory,Special)",
-    "XRPL BearableGuyClub / BEAR / Bored Apes XRP Club (animal/ape PFP slots)",
+    "XRPL sample bear club / BEAR / sample ape schema (animal/ape PFP slots)",
     "XRPL Birdjpg / Animal Fam / robot-soldier / abstract (Tessera/North Star class)",
-    "Other-chain schemas: BAYC, CryptoPunks, Pudgy Penguins, Azuki (synonym coverage only)"
+    "Other-chain schemas: sample ape schema, sample portrait schema, sample penguin schema, sample human schema (synonym coverage only)"
   ],
   "files_changed": [
     "CHANGELOG.md",

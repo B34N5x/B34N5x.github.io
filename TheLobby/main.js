@@ -1,7 +1,7 @@
 // (c) 2026 B34N5x. All rights reserved. Third-party code under its own licence (see credits.txt).
 import { initDayCycle } from './daycycle.js?v=5';
 import { addComingSoon } from "./comingsoon.js?v=2";
-import { traitsFromSpec, toQuery } from './traitfx.js';
+import { traitsFromSpec, toQuery } from './traitfx.js?v=2';
 // reload = clean state: drop any old persisted skin/collection keys
 try { ['ledgerSkin', 'ledgerCollection'].forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); }); } catch (e) { /* storage blocked */ }
 // B34N5 Lobby - step 1b. Soft modern plaza + "Default Ledger Player" avatar.
@@ -13,27 +13,33 @@ import { EffectComposer } from './lib/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
-import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=6';
+import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
-import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=34';
-import { buildAvatar } from './avatar3d.js?v=50';
+import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=40';
+import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=65';
+import { mountSkinPreview, showSkinPreview, buildWornAvatar } from './skinpreview.js?v=13';
+import { analyzeNftImage, applyPaletteToSpec, proceduralSampleArt, samplePaletteFromRGBA } from './nftpalette.js?v=3';
+window.__AVATAR_PIPELINE_VERSION = AVATAR_PIPELINE_VERSION;
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
 import { makeBoundary } from './boundary.js?v=2';
-import { setTVHandler, collections, holderCollections, registryReady } from './world3.js';
-import { buildWorld4, buildEasterEggs, pbr } from './world4.js';
-import { buildWorld6, toggleAmbient } from './world6.js';
+import { setTVHandler, collections, holderCollections, registryReady } from './world3.js?v=12';
+import { buildWorld4, buildEasterEggs, pbr } from './world4.js?v=8';
+import { buildWorld6, toggleAmbient } from './world6.js?v=14';
 import { buildWorld7 } from './world7.js';
 import { load as arcadeLoad, exportSave, importSave } from './arcade.js';
 import { CharacterController, FollowCam, PuffPool } from './controller.js';
-import { buildWorld3, collideBoxes, aptFloor, inApt, inLot, flattenMask, isGalleryOpen, APT } from './world3.js';
-import { initHudMenus } from './hudmenus.js?v=9';
+import { buildWorld3, collideBoxes, aptFloor, inApt, inLot, flattenMask, isGalleryOpen, APT } from './world3.js?v=12';
+import { initHudMenus } from './hudmenus.js?v=10';
 
 import { initPerf } from './perf.js?v=3';
-import { applyDuskGrade, weatherFacades, scatterStreetProps, installCheapAtmosphere, createImpactFeel, ensureBlobShadow, propsClearPaths, drawCallBudget } from './envpass.js?v=4';
+import { applyDuskGrade, weatherFacades, scatterStreetProps, installCheapAtmosphere, createImpactFeel, ensureBlobShadow, propsClearPaths, drawCallBudget } from './envpass.js?v=5';
 import { installLobbyLife } from './npclife.js?v=3';
-import { buildAmbientWaves, tickAmbient, motionScale } from './motion.js?v=1';
-import { installLoader, installVignette, installSfx, setSfxEnabled, tickFeel, polishJoystick } from './unityfeel.js?v=2';
+import { buildAmbientWaves, tickAmbient, motionScale } from './motion.js?v=2';
+import { installLoader, installVignette, installSfx, setSfxEnabled, tickFeel, polishJoystick } from './unityfeel.js?v=3';
+import { createLook } from './look.js?v=1';
+import { pollGamepad, edge as padEdge } from './gamepad.js?v=1';
+import { buildWayfind } from './wayfind.js?v=1';
 installLoader();
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
@@ -43,6 +49,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2; // step 7: balanced dusk (1.6 washed interiors out)
 document.body.appendChild(renderer.domElement);
+renderer.domElement.style.touchAction = 'none';
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x4a3a56, 0.012);
@@ -316,7 +323,7 @@ kScreen.rotation.z = Math.PI / 2; kScreen.scale.set(1, 1, 0.25); kScreen.positio
 const kl = label('Kiosk'); kl.position.y = 3.2; kl.scale.set(2.4, 0.6, 1); kiosk.add(kl);
 kiosk.position.set(5, FLOOR, 5); kiosk.lookAt(0, FLOOR, 0); scene.add(kiosk);
 colliders.push({ x: 5, z: 5, r: 0.6 });
-const targets = { shop: [0, -19], arcade: [-5.5, -26.3], fighter: [-3.3, -26.3], gallery: [20, 0], kiosk: [5, 5], apartment: [0, 26.5] };
+const targets = { shop: [0, -19], arcade: [-5.5, -26.3], fighter: [-3.3, -26.3], gallery: [20.4, 0], kiosk: [5, 5], apartment: [0, 26.5], portal: [-17.6, -12.2], toolswall: [24.9, -11.6] };
 buildProps(scene, { canvasTex, colliders, FLOOR, warpTo: u => warpTo(u) });
 const world7 = buildWorld7(scene, { FLOOR });
 setTVHandler(openNews);
@@ -504,8 +511,16 @@ export function sampleHeadAccessoryFromRGBA(data, w, h) {
   }
   const out = {};
   if (rs.length > 24 && rs.length > (furR.length * 0.12)) {
+    let minX = w, maxX = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const p = px(x, y); if (p[3] < 30 || dist(p) < 22) continue;
+      const chroma = Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]);
+      const L = (p[0] + p[1] + p[2]) / 3;
+      if (chroma > 40 && L > 30 && L < 200) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    }
     out.mask = hex(median(rs), median(gs), median(bs));
     out.maskKind = 'eyemask';
+    out.maskSpan = (maxX - minX) / Math.max(1, x1 - x0);
   }
   if (hairR.length > 12) out.hair = hex(median(hairR), median(hairG), median(hairB));
   return out;
@@ -564,14 +579,14 @@ export function sampleAttire(img, opts = {}) {
 
 export async function applyCollectionAvatar(item) {
   wornName = item ? item.name : null; wornTraits = null; window.__lobbySkin = item ? { id: String(item.name).replace(/[^\w.-]/g, '').slice(0, 64), img: item.src } : null; window.dispatchEvent(new Event('lobbyskin'));
-  if (!item) { skinChar.visible = false; wisp.visible = true; if (window.__wispBlob) window.__wispBlob.visible = true; document.getElementById('skintag').textContent = 'Skin: Drop ▾'; document.getElementById('aura').hidden = true; moves && moves.set(null); abil && abil.set(null); return true; }
+  if (!item) { skinChar.visible = false; wisp.visible = true; if (window.__wispBlob) window.__wispBlob.visible = true; document.getElementById('skintag').textContent = 'Skin: Drop ▾'; document.getElementById('aura').hidden = true; moves && moves.set(null); abil && abil.set(null); window.__lastSpec = null; showSkinPreview(null); return true; }
   document.getElementById('skintag').textContent = `Skin: ${item.name} ▾`; // in-memory only, never persisted
   const col = collections.find(c => c.items.some(i => i.name === item.name && i.src === item.src)) || (item.issuer && [...collections, ...holderCollections].find(c => c.issuer === item.issuer && (c.taxon == null || c.taxon === item.taxon))) || {}; // v29: My NFTs tiles get their collection's full profile (verified + signature held items + tiers) like the prebuilt path
-  let meta = { name: item.name, attributes: [] }; try { if (item.meta) meta = await (await fetch(item.meta)).json(); } catch (e) { /* no metadata: falls back to art */ }
+  let meta = { name: item.name, attributes: [] }; try { if (item.metaInline) meta = item.metaInline; else if (item.meta) meta = await (await fetch(item.meta)).json(); } catch (e) { /* no metadata: falls back to art */ }
   meta = Object.assign({}, meta, { attributes: [...(meta.attributes || []), ...(col.baseAttributes || [])] });
   await loadTraitMap(); const j = async u => { try { return u ? await (await fetch(u)).json() : null; } catch (e) { return null; } };
   const spec = mergeProfile(readTraits(meta), await j(item.profile), await j(item.profileVerified || col.profileVerified), col.collectionProfile); spec.seed = item.seed || item.name; window.__lastSpec = spec; wornTraits = traitsFromSpec(spec, col.id || col.name);
-  // Opt-in voxel overlay (Power Zerp experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
+  // Opt-in voxel overlay (armour collectible experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
   // Also sample armour helmet/body/visor colours from art so black helmet art => black battle helmet.
   {
     const src = item.src || meta.image || item.image;
@@ -585,19 +600,21 @@ export async function applyCollectionAvatar(item) {
           if (head) {
             if (head.mask && !spec.features.mask && !spec.features.headwear) {
               // Apply only when the stripe looks like a real mask (red/dark/high-chroma band).
-              // Skip blue/cyan pupils (PARC Blue Eyes) and plain fur — keep purple/red hero masks (BEAR).
+              // Skip blue/cyan pupils (blue eye traits) and plain fur — keep purple/red hero masks (hero mask).
               const mh = head.mask; let apply = false;
               if (mh && mh[0] === '#' && mh.length >= 7) {
                 const r = parseInt(mh.slice(1, 3), 16), g = parseInt(mh.slice(3, 5), 16), b = parseInt(mh.slice(5, 7), 16);
                 const chroma = Math.max(r, g, b) - Math.min(r, g, b);
                 const L = (r + g + b) / 3;
                 const redish = r > g + 25 && r > b + 10; // hero red mask
-                const purplish = b > g + 20 && r > 80 && chroma > 40; // purple mask (BEAR)
+                const purplish = b > g + 20 && r > 80 && chroma > 40; // purple mask (hero mask)
                 const blueEye = !purplish && b > r + 30 && b > g + 15 && r < 110; // cyan/blue pupil only
                 const darkBand = L < 70 && chroma < 40; // black/grey domino
-                apply = !blueEye && (redish || purplish || darkBand || (chroma > 55 && L > 40 && L < 180));
+                const band = head.maskSpan || 0;
+                apply = !blueEye && band > 0.42 && (redish || purplish || darkBand || (chroma > 55 && L > 40 && L < 180));
               }
-              if (apply) {
+              const traitMask = (meta.attributes || []).some(a => /mask|domino/i.test(String(a.trait_type || '') + ' ' + String(a.value || '')));
+              if (apply && traitMask) {
                 spec.features.mask = { kind: head.maskKind || 'eyemask', colour: head.mask, from: 'image-head' };
                 spec.features.headwear = spec.features.headwear || { kind: 'eyemask', colour: head.mask, from: 'image-head' };
                 spec.matched = [...new Set([...(spec.matched || []), 'mask:eyemask', 'headwear:eyemask'])];
@@ -666,19 +683,39 @@ export async function applyCollectionAvatar(item) {
       } catch (e) { console.warn('[voxel/armour-palette] image load failed', e); }
     }
   }
+  // v4.0: sample the live NFT pixels when the image can be read; otherwise keep trait colours.
+  {
+    const src = item.src || meta.image || item.image;
+    let art = null;
+    if (src) art = await analyzeNftImage(src);
+    if ((!art || !art.canvas) && !src) {
+      const canvas = proceduralSampleArt(item.name, spec);
+      art = { canvas, image: canvas, palette: null, blocked: false };
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        art.palette = samplePaletteFromRGBA(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      } catch { /* sample art stays visual-only */ }
+    }
+    if (art && art.palette) applyPaletteToSpec(spec, art.palette);
+    if (art && art.canvas) spec.artCanvas = art.canvas;
+    if (art && art.image) spec.artImage = art.image;
+    spec.paletteBlocked = !!(art && art.blocked);
+    window.__lastArtPalette = spec.artPalette || null;
+    window.__lastSpec = spec;
+  }
   if (spec.florist && col.id && !floristQueue.includes(col.id)) floristQueue.push(col.id); // taxonomy: abstract still queued for florist projector
   if (spec.type === 'art') { skinChar.visible = false; wisp.visible = true; return false; } // legacy guard (readTraits now ensures playable generic)
-  if (char3d) skinChar.remove(char3d); char3d = buildAvatar(spec); char3d.userData.grow = 0; char3d.rotation.y = Math.PI; skinChar.add(char3d); stagePrep(char3d); skinSprite.visible = false; ensureBlobShadow(skinChar);
+  if (char3d) skinChar.remove(char3d); char3d = buildWornAvatar(spec); char3d.userData.grow = 0; char3d.rotation.y = Math.PI; skinChar.add(char3d); stagePrep(char3d); skinSprite.visible = false; ensureBlobShadow(skinChar);
   const ab = document.getElementById('aura'); ab.hidden = spec.tier !== 'Legendary'; // '+1 AURA' only while wearing a Legendary
   if (!ab.hidden) { const on = localStorage.getItem('ledgerAura') !== 'off'; ab.textContent = `+1 AURA: ${on ? 'ON' : 'OFF'}`; ab.setAttribute('aria-pressed', on); }
   const _map = await loadTraitMap(); moves && moves.set(spec, _map); // step 13e: movement profile, STANCE, Legendary boost, emotes
   abil && abil.set(spec, _map); // preview: trait abilities (laser / flight / charge / aura / slash)
-  pendingTex = true; startBurst(); return true;
+  pendingTex = true; startBurst(); showSkinPreview(spec); return true;
 }
 // v15b: slower staged transform (~2.8s, eased): Drop swirls + dissolves, then the avatar builds up part by part:
 // body -> face/eyes (small parts) -> traits (hat/mask) -> held props -> aura. Visibility toggles only (no extra draw cost).
 const MT = 2.8, ST = [0.7, 1.2, 1.65, 2.05, 2.35], ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-function stagePrep(root) { const body = root.children[0], list = []; body && body.updateMatrixWorld(true);
+function stagePrep(root) { if (root && root.userData && root.userData.renderMode === 'relief') { root.userData.stageList = []; return; } const body = root.children[0], list = []; body && body.updateMatrixWorld(true);
   root.traverse(o => { if (o === root || !(o.isMesh || o.isSprite || o.isPoints) || (o.parent && o.parent.isMesh)) return; let st = null, a = o;
     while (a && a !== root) { if (a.userData && a.userData.stage != null) { st = a.userData.stage; break; } if (a === body) break; a = a.parent; }
     if (st == null) { if (!body || a !== body) st = 4; else { const g = o.geometry; if (g && !g.boundingSphere) g.computeBoundingSphere(); const sc = o.getWorldScale(new THREE.Vector3()); st = g && g.boundingSphere && g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) >= 0.09 ? 0 : 1; } }
@@ -746,8 +783,28 @@ function updateSkin(t, dt) {
     panel.append(head);
     // Drop (default wisp)
     const drop = document.createElement('button'); drop.type = 'button'; drop.className = 'nftpick-drop'; drop.textContent = 'Drop (default)';
-    drop.addEventListener('click', () => { applyCollectionAvatar(null); tag.textContent = 'Skin: Drop ▾'; panel.classList.remove('on'); });
+    drop.addEventListener('click', () => { applyCollectionAvatar(null); tag.textContent = 'Skin: Drop ▾'; });
     panel.append(drop);
+    mountSkinPreview(panel);
+    // Built-in samples are original B34N5 archetypes. Live wallet NFTs still match by generic species keywords.
+    const samples = [
+      { name: 'Street Hare', metaInline: { name: 'Street Hare', collection: { name: 'B34N5 Samples' }, attributes: [{ trait_type: 'Species', value: 'Hare' }, { trait_type: 'Hat', value: 'Top Hat' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Clothes', value: 'Jacket' }] } },
+      { name: 'Cyber Cat', metaInline: { name: 'Cyber Cat', attributes: [{ trait_type: 'Species', value: 'Cat' }, { trait_type: 'Material', value: 'Neon' }, { trait_type: 'Fur', value: 'Grey' }, { trait_type: 'Aura', value: 'Neon' }] } },
+      { name: 'Cozy Bear', metaInline: { name: 'Cozy Bear', attributes: [{ trait_type: 'Species', value: 'Bear' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Material', value: 'Plush' }, { trait_type: 'Neck', value: 'Scarf' }] } },
+      { name: 'Frog King', metaInline: { name: 'Frog King', attributes: [{ trait_type: 'Species', value: 'Frog' }, { trait_type: 'Hat', value: 'Crown' }, { trait_type: 'Skin', value: 'Green' }] } },
+      { name: 'Neon Dragon', metaInline: { name: 'Neon Dragon', attributes: [{ trait_type: 'Species', value: 'Dragon' }, { trait_type: 'Skin', value: 'Green' }, { trait_type: 'Wings', value: 'Bat Wings' }, { trait_type: 'Aura', value: 'Neon' }] } },
+      { name: 'Mecha Bot', metaInline: { name: 'Mecha Bot', attributes: [{ trait_type: 'Species', value: 'Robot' }, { trait_type: 'Material', value: 'Chrome' }, { trait_type: 'Eyes', value: 'Visor' }] } },
+      { name: 'Fox Mage', metaInline: { name: 'Fox Mage', attributes: [{ trait_type: 'Species', value: 'Fox' }, { trait_type: 'Hat', value: 'Wizard Hat' }, { trait_type: 'Fur', value: 'Orange' }, { trait_type: 'Held', value: 'Staff' }] } },
+      { name: 'Classic B34N5', metaInline: { name: 'Classic B34N5', attributes: [{ trait_type: 'Species', value: 'Bean' }, { trait_type: 'Body', value: 'Tan' }, { trait_type: 'Eyes', value: 'X Eyes' }, { trait_type: 'Eyewear', value: 'Sunglasses' }, { trait_type: 'Hands', value: 'Blue' }, { trait_type: 'Held', value: 'XRP Coin' }] } }
+    ];
+    const sampleHead = document.createElement('p'); sampleHead.className = 'nftpick-h'; sampleHead.textContent = 'Sample Transformations';
+    const sampleStrip = document.createElement('div'); sampleStrip.className = 'nftpick-strip sample-strip'; sampleStrip.setAttribute('role', 'listbox'); sampleStrip.setAttribute('aria-label', 'Sample Transformations');
+    samples.forEach(s => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'nftpick-tile sample-tile'; b.textContent = s.name;
+      b.addEventListener('click', async () => { await applyCollectionAvatar({ name: s.name, metaInline: s.metaInline, seed: s.name }); tag.textContent = `Skin: ${s.name} ▾`; showSkinPreview(window.__lastSpec); });
+      sampleStrip.append(b);
+    });
+    panel.append(sampleHead, sampleStrip);
     if (!mine.length) {
       const hint = document.createElement('p'); hint.className = 'nftpick-hint';
       hint.textContent = 'Use Load my NFTs (top-right) and paste a public wallet address to list your NFTs. Nothing is stored — cleared on reload.';
@@ -755,10 +812,10 @@ function updateSkin(t, dt) {
     } else {
       // Touch-friendly horizontal strip (412 + desktop) + vertical wrap grid
       const strip = document.createElement('div'); strip.className = 'nftpick-strip'; strip.setAttribute('role', 'listbox'); strip.setAttribute('aria-label', 'Your NFTs');
-      mine.forEach(it => strip.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+      mine.forEach(it => strip.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       panel.append(strip);
       const grid = document.createElement('div'); grid.className = 'skingrid nftpick-grid';
-      mine.forEach(it => grid.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+      mine.forEach(it => grid.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       panel.append(grid);
     }
     // Secondary: opt-in lobby skins (not showcase samples)
@@ -772,7 +829,7 @@ function updateSkin(t, dt) {
       sel.addEventListener('change', () => {
         grid.replaceChildren();
         const c = collections.find(x => x.id === sel.value); if (!c) return;
-        c.items.forEach(it => grid.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+        c.items.forEach(it => grid.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       });
       det.append(sel, grid); panel.append(det);
     }
@@ -791,6 +848,7 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 const perf = initPerf({ renderer, bloom, scene, sun });
 composer.addPass(new OutputPass());
+const lobbyLook = createLook({ renderer, scene, composer, bloom, sun });
 const envFeel = createImpactFeel(scene, camera); window.__envFeel = envFeel;
 
 
@@ -804,7 +862,7 @@ if (!new URLSearchParams(location.search).get('nosnap')) { const bb = new THREE.
     if (sz.y < 10 || Math.max(sz.x, sz.z) < 2 || Math.max(sz.x, sz.z) > 40) continue;
     const g = Math.min(...[[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z], [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2]].map(([x, z]) => groundH(x, z)));
     const dy = g - 0.3 - bb.min.y; if (dy < -0.05 && dy > -4) o.position.y += dy; } }
-const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE };
+const pos = new THREE.Vector3(0, FLOOR, 4); buildRestroom(scene); buildEggs(scene); buildAiNote(scene, FLOOR); const loungeTick = buildLounge(scene, interactables); const ambient = buildAmbientWaves(scene); addComingSoon(interactables); buildWayfind(scene, { FLOOR, colliders }); installVignette(); installSfx(); polishJoystick(); window.__lobby = { scene, pos, avatar, THREE, colliders, camera };
 // Lobby life (after pos exists): seats + upright wander animals + arcade NPCs
 const lobbyLife = installLobbyLife(scene, {
   blocks, groundH, FLOOR, colliders, low: _envLow0,
@@ -823,7 +881,9 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
 const floorAt = (x, z, y = 0) => { const a = aptFloor(x, z, y); if (a !== null) return a; return (Math.hypot(x, z) < PLAZA_R || inLot(x, z)) ? FLOOR : groundH(x, z); };
 window.__lobby.floorAt = floorAt; window.__lobby.FLOOR = FLOOR;
+window.__lobby.teleport = (x, z, yw) => { pos.set(x, floorAt(x, z, pos.y), z); if (yw != null) yaw = yw; };
 
+addEventListener('gamepadconnected', () => { active = true; overlay.classList.add('hidden'); });
 overlay.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#wallet,#hub,#hud,#hguide,#tpad,#joy,button,input,a')) return; // v32/v33: UI clicks never grab pointer lock
   if (isTouch) { active = true; overlay.classList.add('hidden'); }
@@ -831,7 +891,7 @@ overlay.addEventListener('click', e => {
 });
 document.addEventListener('pointerlockchange', () => {
   active = document.pointerLockElement === renderer.domElement;
-  overlay.classList.toggle('hidden', active || isGalleryOpen() || isNewsOpen());
+  overlay.classList.toggle('hidden', active || isGalleryOpen() || isNewsOpen() || document.body.classList.contains('portalov-on') || document.body.classList.contains('toolov-on'));
 });
 document.addEventListener('mousemove', e => {
   if (!active || isTouch) return;
@@ -847,7 +907,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { hudOn = !hudOn; document.body.classList.toggle('hudoff', !hudOn); }
   if (e.code === 'Space') ctl.jump();
   if (e.code === 'KeyE' && !isGalleryOpen() && !isNewsOpen()) { const it = nearest(); if (it) { if (it.use) it.use(); } else world3.tvUse(pos); }
-  if (e.code === 'Escape') setTimeout(() => { if (!isGalleryOpen() && !isNewsOpen() && !active) overlay.classList.remove('hidden'); }, 0);
+  if (e.code === 'Escape') setTimeout(() => { if (!isGalleryOpen() && !isNewsOpen() && !active && !document.body.classList.contains('portalov-on') && !document.body.classList.contains('toolov-on')) overlay.classList.remove('hidden'); }, 0);
 });
 document.getElementById('gclose').addEventListener('click', () => { if (!active) overlay.classList.remove('hidden'); });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -888,13 +948,14 @@ addEventListener('blur', () => { joyRecentre(); for (const k of Object.keys(keys
 document.addEventListener('visibilitychange', () => { if (document.hidden) { joyRecentre(); for (const k of Object.keys(keys)) keys[k] = false; } });
 window.__joyRecentre = joyRecentre;
 window.__joyState = () => ({ x: jv.x, y: jv.y, id: joyId });
-renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; });
+renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; e.preventDefault(); }, { passive: false });
 renderer.domElement.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) {
     yaw -= (t.clientX - lastX) * 0.005; pitch = Math.max(-1.4, Math.min(1.4, pitch - (t.clientY - lastY) * 0.005));
     lastX = t.clientX; lastY = t.clientY;
   }
-});
+  e.preventDefault();
+}, { passive: false });
 renderer.domElement.addEventListener('touchend', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
 });
@@ -906,12 +967,17 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('view') === 'third') setView(true);
 if (qs.has('yaw')) yaw = parseFloat(qs.get('yaw'));
 if (qs.get('side')) window.__sideCam = parseFloat(qs.get('side')) || 1;
-if (qs.get('front')) frontView = true;
+if (qs.has('front')) { frontView = true; if (viewname) viewname.textContent = 'Front'; }
 if (qs.get('at')) { const [ax, az, ay] = qs.get('at').split(',').map(Number); pos.set(ax, ay || 0, az); }
 if (qs.get('shot')) overlay.classList.add('hidden');
 if (qs.has('pitch')) pitch = parseFloat(qs.get('pitch'));
 if (qs.get('spawn') === 'fighter') { pos.set(-3.3, FLOOR, -26.0); yaw = Math.PI; } // step 6: inside LEDGER ARCADE
 else if (qs.get('spawn') === 'shooters' || qs.get('spawn') === 'arcade') { pos.set(-5.5, FLOOR, -26.0); yaw = Math.PI; } // back beside the Vault Run cabinet (inside the shop)
+else if (qs.get('goto') === 'portal') { pos.set(-17.6, FLOOR, -12.2); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'lobby2') { pos.set(-27.0, FLOOR, -12.2); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'toolswall') { pos.set(24.9, FLOOR, -11.6); yaw = Math.PI; }
+else if (qs.get('goto') === 'gallery') { pos.set(20.4, FLOOR, 0); yaw = Math.PI / 2; }
+else if (qs.get('goto') === 'apartment') { pos.set(0, FLOOR, 26.5); yaw = 0; }
 
 // ---- HUD: mini-map, compass/radar, guide ----
 const mm = document.getElementById('minimap'), mg = mm.getContext('2d');
@@ -948,7 +1014,7 @@ function updateHud(t) { const slow = t - (updateHud.l || 0) > 0.1; if (slow) upd
   for (let r = 20; r < C; r += 20) { mg.beginPath(); mg.arc(C, C, r, 0, 7); mg.stroke(); }
   let [px, py] = map(0, 0); mg.beginPath(); mg.arc(px, py, PLAZA_R * S, 0, 7); mg.strokeStyle = '#22f0ff'; mg.lineWidth = 2; mg.stroke();
   towerPts.forEach(p => { const [x, y] = edge(map(p[0], p[1])); mg.fillStyle = '#ff3df0'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); });
-  [[-7, -21, 7, -12, '#ff3df0', 'ARCADE SHOP'], [14, -5.5, 20.5, 5.5, '#7affb0', 'GALLERY'], [-6, 20, 6, 30, '#ffb35c', 'ESCROW PALACE']].forEach(([x0, z0, x1, z1, c, n]) => {
+  [[-7, -29, 7, -20, '#ff3df0', 'ARCADE'], [22, -5.5, 28.5, 5.5, '#7affb0', 'PETAL'], [-6, 28, 6, 38, '#ffb35c', 'PALACE'], [-32.5, -19.4, -18.5, -5.0, '#22f0ff', 'PORTAL']].forEach(([x0, z0, x1, z1, c, n]) => {
     const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(p => map(...p)); mg.beginPath(); pts.forEach(([x, y], k) => k ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.closePath();
     mg.fillStyle = c + '44'; mg.fill(); mg.strokeStyle = c; mg.lineWidth = 1.5; mg.stroke(); const [lx, ly] = map((x0 + x1) / 2, (z0 + z1) / 2); mg.fillStyle = '#fff'; mg.font = 'bold 9px system-ui'; mg.textAlign = 'center'; mg.fillText(n, lx, ly); });
   [['arcade', '#ff3d8a', 'A'], ['fighter', '#ff9a1f', 'F'], ['gallery', '#ffd23d', 'G']].forEach(([k, c, ch]) => { const [x, y] = map(...targets[k]); mg.fillStyle = c; mg.font = 'bold 12px system-ui'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.fill(); mg.fillStyle = '#08041a'; mg.fillText(ch, x, y + 1); });
@@ -1110,6 +1176,18 @@ window.__stepN = async (n, input) => {
 window.__getChar3d = () => char3d; window.__skinVisible = () => skinChar.visible;
 window.__renderer = renderer; window.__composer = composer;
 window.__applyCollectionAvatar = applyCollectionAvatar;
+window.__rebuildWornAvatar = () => {
+  const spec = window.__lastSpec;
+  if (!spec) { showSkinPreview(null); return; }
+  if (char3d) skinChar.remove(char3d);
+  char3d = buildWornAvatar(spec);
+  char3d.userData.grow = 1;
+  char3d.rotation.y = Math.PI;
+  skinChar.add(char3d);
+  stagePrep(char3d);
+  (char3d.userData.stageList || []).forEach(e => { e.o.visible = e.v; e.done = true; });
+  showSkinPreview(spec);
+};
 window.__skin = i => applyCollectionAvatar((collections[0] && collections[0].items || [])[i]);
 if (char3d && window.__lastSpec) loadTraitMap().then(m => { moves.set(window.__lastSpec, m); abil.set(window.__lastSpec, m); });
 window.__ctl = ctl; // dojo hook later: ctl.hurt(dir)
@@ -1150,6 +1228,19 @@ renderer.setAnimationLoop(() => {
     if (keys.KeyA || keys.ArrowLeft) mx -= 1;
     if (keys.KeyD || keys.ArrowRight) mx += 1;
     mx += jv.x; mz -= jv.y;
+    const pad = pollGamepad();
+    mx += pad.mx; mz += pad.mz;
+    if (pad.lookX || pad.lookY) {
+      yaw -= pad.lookX * 0.045;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch - pad.lookY * 0.035));
+    }
+    if (padEdge(pollGamepad.jump, pad.jump)) ctl.jump();
+    if (padEdge(pollGamepad.use, pad.use)) {
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true }));
+    }
+    if (padEdge(pollGamepad.view, pad.view)) { frontView = false; setView(!thirdPerson); syncViewBtn(); }
+    pollGamepad.jump = pad.jump; pollGamepad.use = pad.use; pollGamepad.view = pad.view;
+    if (pad.any) active = true;
   }
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   const wish = fwd.clone().multiplyScalar(mz).addScaledVector(right, mx);
@@ -1178,6 +1269,7 @@ renderer.setAnimationLoop(() => {
   const eye = new THREE.Vector3(pos.x, eyeY + 1.5, pos.z);
   const look = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   if (frontView) { camera.position.copy(eye).addScaledVector(fwd, 3).y -= 0.1; camera.lookAt(eye.x, eye.y - 0.3, eye.z); fcam.init = false; }
+  if (window.__lobby && window.__lobby.closeup) { const d = window.__lobby.closeup; camera.position.copy(eye).addScaledVector(fwd, d); camera.position.y = (eyeY ?? pos.y) + 1.18; camera.lookAt(pos.x, (eyeY ?? pos.y) + 1.02, pos.z); fcam.init = false; }
   else if (window.__sideCam) {
     // Side-on capture: camera on character's right (or left if __sideCam < 0), looking at torso
     const side = Math.sign(window.__sideCam) || 1;
@@ -1208,8 +1300,8 @@ renderer.setAnimationLoop(() => {
   const pa = pGeo.attributes.position;
   for (let i = 0; i < PN; i++) { let y = pa.getY(i) + dt * (0.6 + (i % 5) * 0.2) * (mS || 0.15); if (y > 25) y = 0; pa.setY(i, y); }
   pa.needsUpdate = true;
-  visorTex.offset.x = -t * 0.5;
-  visorMat.color.setScalar(Math.random() < 0.03 ? 0.6 : 1).multiply(new THREE.Color(0x6ffcff));
+  visorTex.offset.x = mS ? -t * 0.5 : 0;
+  visorMat.color.setScalar(mS && Math.random() < 0.03 ? 0.6 : 1).multiply(new THREE.Color(0x6ffcff));
   chestMat.color.set(CYAN).multiplyScalar(0.6 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3)));
   antTip.visible = Math.sin(t * 4) > -0.3;
   kScreen.material.color.set(CYAN).multiplyScalar(0.8 + 0.3 * Math.sin(t * 3));

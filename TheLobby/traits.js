@@ -4,7 +4,7 @@ import { nearestAccessory, detectFromMeta } from './parts.js';
 // -> { type, features, colours, tier, florist, fallback?, matched }. Keyword map: traits_map.json.
 // Robust: never throws; abstract / image-only / no-trait -> playable generic capsule (palette tint).
 let MAP = null;
-export async function loadTraitMap(url = 'traits_map.json') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
+export async function loadTraitMap(url = 'traits_map.json?v=5') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
 export function setTraitMap(m) { MAP = m; }
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -26,7 +26,9 @@ const fuzzyHit = (ws, keys) => {
     const raw = String(k).toLowerCase().trim();
     if (!raw) return false;
     if (raw.includes(' ')) return set.join(' ').includes(raw);
-    if (raw.length < 5) return false; // short keys (bean/cap/ram) = exact only via hit()
+    if (raw.length < 4) return false; // short keys (bean/cap/ram) = exact only via hit()
+    // 4-letter species stems still match a simple plural (hare -> hares).
+    if (raw.length < 5) return set.some(w => w === raw + 's' || w === raw + 'es');
     // Token may be a longer form of the key (wing -> winged, horn -> horns already exact).
     return set.some(w => w === raw || (w.length > raw.length && w.startsWith(raw) && w.length <= raw.length + 3));
   });
@@ -146,10 +148,28 @@ export function readTraits(meta, map = MAP) {
     // and clothing words never override ape/bear from name/fur.
     const SKIP_TYPE_CAT = new Set(['headwear','eyewear','mask','weapon','aura','wings','neckwear','accessories','held']);
     const bodyVals = vals.filter(a => !SKIP_TYPE_CAT.has(a.cat)).flatMap(a => a.v);
+    // Longest keyword wins, so "jackrabbit" beats a shorter accidental hit and collection names still count.
+    const bestType = (ws) => {
+      let best = null, score = 0, keyHit = '';
+      for (const [type, keys] of Object.entries(map.types || {})) {
+        if (type === 'generic') continue;
+        for (const k of keys || []) {
+          if (!fuzzyHit(ws, [k])) continue;
+          const s = String(k).length + (String(k).includes(' ') ? 6 : 0);
+          if (s > score) { score = s; best = type; keyHit = k; }
+        }
+      }
+      return best ? { type: best, key: keyHit, score } : null;
+    };
     for (const [src, ws] of [['traits', bodyVals.length ? bodyVals : valW], ['trait names', typeW], ['name/description', textW]]) {
-      const ty = Object.keys(map.types || {}).find(k => fuzzyHit(ws, map.types[k]));
-      if (ty && ty !== 'generic') { out.type = ty; out.typeFrom = src; break; }
+      const hitType = bestType(ws);
+      if (hitType) { out.type = hitType.type; out.typeFrom = src; out.speciesKey = hitType.key; break; }
     }
+    // Variant keeps fox / wolf / owl / duck readable on the shared canine or bird builder.
+    const variantKeys = { fox: 'fox', foxes: 'fox', wolf: 'wolf', wolves: 'wolf', owl: 'owl', owls: 'owl', duck: 'duck', ducks: 'duck', panda: 'panda' };
+    const variantHit = [...bodyVals, ...textW].find(w => variantKeys[w]);
+    if (variantHit) out.variant = variantKeys[variantHit];
+    if (out.type === 'bean') out.type = 'capsule';
     // Body category attribute whose value is a type keyword
     if (out.type === 'art') {
       for (const a of vals) {
@@ -207,15 +227,22 @@ export function readTraits(meta, map = MAP) {
         else if (/eye\s*mask|domino|hero mask/.test(raw)) kind = 'eyemask';
         else if (/helmet|soldier|military|combat|army lid/.test(raw)) kind = 'helmet';
         else if (/crown|tiara|laurel/.test(raw)) kind = 'crown';
-        else if (/cap|snapback|baseball/.test(raw)) kind = 'cap';
-        else if (/hat|fedora|beanie|bowler|cowboy|sombrero|wizard/.test(raw)) kind = 'hat';
+        else if (/devil horn|demon horn|dragon horn/.test(raw)) kind = 'horns';
+        else if (/beanie|knit cap|woolly/.test(raw)) kind = 'beanie';
+        else if (/wizard|witch/.test(raw)) kind = 'wizard';
+        else if (/cowboy|sombrero|stetson/.test(raw)) kind = 'cowboy';
+        else if (/bucket/.test(raw)) kind = 'bucket';
+        else if (/top\s*hat|tophat|topper/.test(raw)) kind = 'tophat';
+        else if (/snapback/.test(raw)) kind = 'snapback';
+        else if (/cap|baseball/.test(raw)) kind = 'cap';
+        else if (/hat|fedora|bowler/.test(raw)) kind = 'hat';
         // If still unknown (e.g. "None" already filtered), skip — do not invent a hat.
         if (kind) {
           out.features.headwear = { kind, colour: findColour(a.v, map), from: a.raw && a.raw.value };
           out.matched.push('headwear:' + kind);
         }
       }
-      if (a.cat === 'weapon' && !out.features.weapon && a.v.length) {
+      if (a.cat === 'weapon' && !out.features.weapon && a.v.length && !fuzzyHit(a.v, ['coin', 'xrp', 'token'])) {
         out.features.weapon = { kind: 'blade', colour: findColour(a.v, map), from: a.raw && a.raw.value };
         out.matched.push('weapon:blade');
       }
@@ -250,6 +277,12 @@ export function readTraits(meta, map = MAP) {
       return true;
     });
 
+    // Fur / skin colour wins over a material word such as Neon, which is a finish rather than the coat colour.
+    for (const a of vals) {
+      if (!/^(fur|skin|coat|body|hide)$/i.test(String(a.raw && a.raw.trait_type || '').trim())) continue;
+      const c = findColour(a.v, map);
+      if (c) out.colours.body = c;
+    }
     out.colours.body = out.colours.body || (map.defaults && map.defaults[out.type]) || null;
 
     const tw = [...valW, ...typeW].find(w => (map.tiers || []).includes(w));
@@ -331,15 +364,46 @@ export function readTraits(meta, map = MAP) {
           out.features.eyes = { kind: 'clown', colour: (map.colours && map.colours.red) || '#d8383a', from: a.raw && a.raw.value };
           out.matched.push('eyes:clown');
         }
-        if ((/body|clothes|outfit|pattern/.test(tt) || fuzzyHit(a.t, ['body'])) && /polka/.test(raw)) {
-          out.features.pattern = { kind: 'polka', colour: (map.colours && map.colours.blue) || '#3a6fd8', ground: (map.colours && map.colours.yellow) || '#f2c53d', from: a.raw && a.raw.value };
-          out.matched.push('pattern:polka');
+        if (/eyes?/.test(tt) && /\bx\b|x eyes|dead|ko/.test(raw) && !out.features.eyes) {
+          out.features.eyes = { kind: 'x', colour: '#1a1410', from: a.raw && a.raw.value };
+          out.features.xMarks = out.features.xMarks || { kind: 'x', colour: '#4a2e22', from: a.raw && a.raw.value };
+          out.matched.push('eyes:x');
+        }
+        if (/eyes?/.test(tt) && /visor/.test(raw) && !out.features.eyewear) {
+          out.features.eyewear = { kind: 'visor', colour: findColour(a.v, map), from: a.raw && a.raw.value };
+          out.matched.push('eyewear:visor');
+        }
+        if (/hand|glove/.test(tt) && /blue/.test(raw)) {
+          out.colours.gloves = (map.colours && map.colours.blue) || '#8fb6c8';
+          out.features.gloves = { kind: 'mitten', colour: out.colours.gloves, from: a.raw && a.raw.value };
+          out.matched.push('gloves:blue');
+        }
+        if (/held|item|coin/.test(tt) && /coin|xrp/.test(raw)) {
+          out.features.held = { kind: 'coin', colour: '#d4b45a', from: a.raw && a.raw.value };
+          out.coin = true;
+          out.matched.push('held:coin');
+        }
+        if ((/body|clothes|outfit|pattern|fur|skin/.test(tt) || fuzzyHit(a.t, ['body', 'fur', 'pattern'])) && /polka|spot/.test(raw)) {
+          out.features.pattern = { kind: /polka/.test(raw) ? 'polka' : 'spots', colour: findColour(a.v, map) || (map.colours && map.colours.blue) || '#3a6fd8', ground: (map.colours && map.colours.yellow) || '#f2c53d', from: a.raw && a.raw.value };
+          out.matched.push('pattern:' + out.features.pattern.kind);
+        }
+        if ((/body|clothes|outfit|pattern|fur/.test(tt) || fuzzyHit(a.t, ['body', 'pattern'])) && /stripe/.test(raw) && !out.features.pattern) {
+          out.features.pattern = { kind: 'stripes', colour: findColour(a.v, map) || '#1a1a1e', from: a.raw && a.raw.value };
+          out.matched.push('pattern:stripes');
+        }
+        if (/mouth|expression|face/.test(tt) && !out.features.mouth) {
+          const mk = fuzzyHit(a.v, ['fang', 'fangs', 'teeth', 'grill']) ? 'fangs' : fuzzyHit(a.v, ['smile', 'grin', 'happy']) ? 'smile' : fuzzyHit(a.v, ['frown', 'sad', 'angry']) ? 'frown' : /tongue|open/.test(raw) ? 'open' : null;
+          if (mk) { out.features.mouth = { kind: mk, colour: findColour(a.v, map), from: a.raw && a.raw.value }; out.matched.push('mouth:' + mk); }
+        }
+        if (/fur|skin|material|body|coat/.test(tt) && !out.material) {
+          const matKind = fuzzyHit(a.v, ['gold', 'golden', 'gilded']) ? 'gold' : fuzzyHit(a.v, ['chrome', 'metal', 'metallic', 'steel']) ? 'metal' : fuzzyHit(a.v, ['neon', 'glow', 'glowing']) ? 'neon' : fuzzyHit(a.v, ['fur', 'plush', 'fuzzy', 'wool']) ? 'fur' : null;
+          if (matKind) { out.material = matKind; out.matched.push('material:' + matKind); }
         }
       }
     }
 
 
-    // Space-armour / ranger humanoid (Power Zerp etc.): ONLY when traits/art actually show armour.
+    // Space-armour / ranger humanoid (armour collectible etc.): ONLY when traits/art actually show armour.
     // Never a default/fallback. Vest/jacket/shirt/camo/suit are NOT armour.
     // Triggers: name/desc ranger/zerp cues, OR literal Helmet + Body Armor trait pair.
     {
@@ -349,7 +413,7 @@ export function readTraits(meta, map = MAP) {
       const bodyArmorAttr = vals.find(a => /body\s*armou?r/i.test(String(a.raw && a.raw.trait_type || '')) || (a.cat === 'clothes' && fuzzyHit(a.t.concat(a.v), ['body armor','body armour','plate armor','plate armour'])));
       const trueArmorClothes = out.features.clothes && out.features.clothes.kind === 'armor';
       const suitPair = !!(helmAttr && bodyArmorAttr && trueArmorClothes);
-      const animal = ['bean', 'capsule', 'bear', 'tiger', 'cat', 'dog', 'ape', 'bird', 'frog', 'snail', 'skeleton'].includes(out.type);
+      const animal = ['bean', 'capsule', 'bear', 'tiger', 'cat', 'dog', 'ape', 'bird', 'frog', 'snail', 'skeleton', 'hare', 'dragon', 'alien'].includes(out.type);
       if ((textHit || suitPair) && !animal) {
         if (out.type === 'art' || out.type === 'generic' || out.type === 'human' || out.type === 'robot' || !out.type || out.type === 'armour') {
           out.type = 'armour';
@@ -389,6 +453,24 @@ export function readTraits(meta, map = MAP) {
         // pink spikes etc. already in headwear; keep them for buildItem adornments
         out.matched = [...new Set([...(out.matched || []), 'type:object', 'item:cup'])];
       }
+    }
+
+    // Signature B34N5 bean: sunglasses, stitched X eyes, blue hands, and a coin when the collectible is the house bean.
+    {
+      const beanHit = out.type === 'capsule' && (fuzzyHit(textW, ['b34n5', 'bean']) || /b34n5/.test(String(meta && meta.name || '').toLowerCase()));
+      if (beanHit) {
+        if (!out.features.eyewear) { out.features.eyewear = { kind: 'sunglasses', colour: '#0a0b0c', from: 'b34n5-bean' }; out.matched.push('eyewear:sunglasses'); }
+        if (!out.features.xMarks) { out.features.xMarks = { kind: 'x', colour: '#4a2e22', from: 'b34n5-bean' }; out.matched.push('markings:x'); }
+        out.features.gloves = out.features.gloves || { kind: 'mitten', colour: '#8fb6c8', from: 'b34n5-bean' };
+        out.colours.gloves = out.colours.gloves || '#8fb6c8';
+        out.coin = true;
+        if (!out.colours.body) out.colours.body = (map.defaults && map.defaults.bean) || '#b07a4a';
+      }
+    }
+
+    if (out.features.horns && !out.features.headwear) {
+      out.features.headwear = { kind: 'horns', colour: out.features.horns.colour, from: out.features.horns.from };
+      out.matched.push('headwear:horns');
     }
 
     // Abstract / palette-only / image-only handling

@@ -1,0 +1,31 @@
+{
+  "name": "SAMPLE Skull Ape",
+  "description": "Original B34N5 mock metadata for trait mapping. Not a real NFT.",
+  "collection": "Sample mock-up",
+  "attributes": [
+    {
+      "trait_type": "Species",
+      "value": "Ape"
+    },
+    {
+      "trait_type": "Fur",
+      "value": "Light Brown"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Normal"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Smile"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Suit"
+    },
+    {
+      "trait_type": "Head",
+      "value": "Skull Hat"
+    }
+  ]
+}
