@@ -1,0 +1,28 @@
+/* © B34N5 2026. All rights reserved. The Portal overlays. */
+#portalov,#lobby2ov,#portalconfirm{position:fixed;inset:0;z-index:2100;display:none;align-items:center;justify-content:center;background:rgba(5,4,15,.78);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#portalov.on,#lobby2ov.on,#portalconfirm.on{display:flex}
+#portalconfirm{z-index:2200}
+#portalov .b,#lobby2ov .b,#portalconfirm .b{position:relative;width:min(680px,94vw);max-height:94vh;overflow:auto;background:#120f24;border:2px solid #22f0ff;box-shadow:0 0 18px #22f0ff88,inset 0 0 12px #22f0ff33;border-radius:14px;padding:16px 16px 12px;color:#e9e6ff;font-family:system-ui,sans-serif}
+#lobby2ov .b{border-color:#ff3df0;box-shadow:0 0 22px #ff3df088,inset 0 0 12px #ff3df033}
+#portalov h2,#lobby2ov h2,#portalconfirm h2{margin:0 52px 6px 0;font-size:clamp(20px,4.6vw,26px);letter-spacing:.04em}
+#portalov p,#lobby2ov p,#portalconfirm p{margin:0 0 8px;line-height:1.4;font-size:15px;color:#d5e8ff}
+.portal-notice{position:sticky;top:0;z-index:2;padding:8px 10px;border-radius:10px;border:1px solid #7fe6ff55;background:#0c1830;color:#e7f7ff!important;font-size:12.5px!important}
+.portal-sec{margin:10px 0 4px}
+.portal-sec h3{margin:0 0 6px;font-size:16px;letter-spacing:.04em;color:#7ff8ff}
+.portal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.portal-tile{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:48px;padding:6px 8px;border-radius:12px;border:1px solid #22f0ff66;background:#16122c;color:#fff;cursor:pointer;text-align:left;touch-action:manipulation}
+.portal-tile:hover,.portal-tile:focus-visible{border-color:#7fe6ff;outline:none}
+.portal-mark{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:#22f0ff22;color:#7ff8ff;font:800 12px system-ui}
+.portal-name{font:700 14px system-ui}
+.portal-host{font:600 12px ui-monospace,monospace;color:#9ad7ff}
+.portal-domain{font:800 22px ui-monospace,monospace;color:#7ff8ff;letter-spacing:.02em;word-break:break-all}
+#portalov a,#portalov button,#lobby2ov button,#portalconfirm a,#portalconfirm button{min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid #22f0ff;background:#1c1934;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+#lobby2ov button{border-color:#ff3df0}
+#portalov .x,#lobby2ov .x,#portalconfirm .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:10px;font-size:22px}
+#portalconfirm .acts,#lobby2ov .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+body.portalov-on #wallet,body.portalov-on #hub,body.portalov-on #hmenu,body.portalov-on #skintag,body.portalov-on #joy,body.portalov-on #tpad,body.portalov-on header.top,body.portalov-on #hguide{visibility:hidden}
+html.reduce-motion #portalov .b,html.reduce-motion #lobby2ov .b,html.reduce-motion #portalconfirm .b{box-shadow:none}
+@media (max-width:520px){
+  .portal-grid{grid-template-columns:1fr}
+  #portalov .b,#portalconfirm .b{width:min(100%,96vw);padding:18px 14px 14px}
+}
