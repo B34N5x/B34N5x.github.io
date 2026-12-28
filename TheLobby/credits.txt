@@ -8,6 +8,9 @@ Third-party credits and licences
 | three.js r169 (`lib/three.module.js`, unmodified) | 3D engine | MIT, (c) 2010-2024 Three.js Authors | https://github.com/mrdoob/three.js |
 | three.js r169 add-ons in `lib/addons/` (EffectComposer, RenderPass, UnrealBloomPass, OutputPass, Pass, ShaderPass, MaskPass, CopyShader, LuminosityHighPassShader, OutputShader) | Neon bloom glow | MIT, (c) Three.js Authors | https://github.com/mrdoob/three.js/tree/r169/examples/jsm |
 | three.js r169 `RoundedBoxGeometry` (`lib/addons/geometries/`) | Rounded apartment blocks, balconies, AC units | MIT, (c) Three.js Authors | https://github.com/mrdoob/three.js/tree/r169/examples/jsm/geometries |
+| three.js r169 `RGBELoader`, `Reflector`, `BokehPass`, `BokehShader` | Lobby 2.0 HDRI, planar floor reflections, cinematic DOF | MIT, (c) Three.js Authors | https://github.com/mrdoob/three.js/tree/r169/examples/jsm |
+| Poly Haven `lythwood_lounge` HDRI (1K/2K) | Lobby 2.0 PMREM environment lighting and reflections | CC0 1.0 | https://polyhaven.com/a/lythwood_lounge |
+| Poly Haven `marble_01`, `terrazzo_tiles`, `metal_plate_02`, `walnut_veneer`, `plastered_wall_04` | Lobby 2.0 architectural PBR surfaces | CC0 1.0 | https://polyhaven.com/textures |
 
 Everything else is original and made in code by B34N5x (All rights reserved, see LICENSE): rolling ground, plaza,
 neon grid shader, night sky, stars, data particles, dark towers, window and billboard textures (original text: LEDGER, B34N5, XRPL//, NODE 11, glyphs), data platforms, crystal trees, portal rings and swirl shader, kiosk,

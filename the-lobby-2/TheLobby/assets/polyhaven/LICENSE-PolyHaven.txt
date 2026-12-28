@@ -1,0 +1,16 @@
+Poly Haven assets used in The Lobby 2.0 visual draft
+https://polyhaven.com
+License: CC0 1.0 Universal (public domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+HDRI:
+- lythwood_lounge (1K and 2K HDR)
+
+Textures (albedo, OpenGL normal, roughness, AO):
+- marble_01 (1K and 2K)
+- terrazzo_tiles (1K)
+- metal_plate_02 (1K)
+- walnut_veneer (1K)
+- plastered_wall_04 (1K)
+
+Fetched with User-Agent: B34N5-TheLobby/2.0

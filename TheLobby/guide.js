@@ -10,7 +10,7 @@ const STEPS = [
   { t: 'Your screen', b: '→ View (V) / Settings ▸ Camera view: switch camera.\n→ ⚙ Settings ▸ Toggle HUD (or M): hide the chrome.\n→ ⚙ Settings: Fullscreen.', els: ['hmenu', 'hmS', 'hmHud'] },
   { t: 'PETAL & PIXEL', b: 'Gallery and florist. Walk in through the east door, or browse the easel outside.' },
   { t: 'LEDGER ARCADE', b: 'Play arcade cabinets like Vault Run. Earn tokens to unlock more.' },
-  { t: 'THE PORTAL', b: 'West DeFi zone. Floating tiles open read-only guides. The Lobby 2.0 gate says Coming Soon.' },
+  { t: 'THE PORTAL', b: 'West lounge alcove. XRPL Wallets and XRPL DEXs directory. Neutral outbound links only.' },
   { t: 'TOOLS WALL', b: 'South of Petal & Pixel. Read-only checkers and Tracer. No keys, no signing.' },
   { t: 'Easter egg quest', b: 'Hidden eggs are scattered around the lobby. Keep your eyes open.' },
   { t: 'QUARANTINE ROOM', b: 'Visit to catch up on crypto and real-world news.' },

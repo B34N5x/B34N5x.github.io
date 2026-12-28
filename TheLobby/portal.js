@@ -65,8 +65,8 @@ function gateTex(THREE) {
     q.fillStyle = 'rgba(8,4,16,0.94)'; q.beginPath(); q.roundRect(10, 10, w - 20, h - 20, 22); q.fill();
     q.strokeStyle = '#ff3df0'; q.lineWidth = 8; q.shadowColor = '#ff3df0'; q.shadowBlur = 22; q.stroke(); q.shadowBlur = 0;
     q.textAlign = 'center'; q.textBaseline = 'middle';
-    q.fillStyle = '#fff'; q.font = '800 64px system-ui,sans-serif'; q.fillText('LOBBY 2.0', w / 2, 96);
-    q.fillStyle = '#ff9af7'; q.font = '700 40px system-ui,sans-serif'; q.fillText('COMING SOON', w / 2, 168);
+    q.fillStyle = '#fff'; q.font = '800 64px system-ui,sans-serif'; q.fillText('THE LOBBY', w / 2, 96);
+    q.fillStyle = '#ff9af7'; q.font = '700 40px system-ui,sans-serif'; q.fillText('2.0 DRAFT', w / 2, 168);
   });
 }
 
@@ -103,7 +103,7 @@ function ensureUi() {
   conf.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="portalconfirm-title"><button class="x" type="button" aria-label="Close">✕</button><h2 id="portalconfirm-title">Leaving The Lobby</h2><p id="portalconfirm-body"></p><p class="portal-domain" id="portalconfirm-domain"></p><div class="acts"><a id="portalconfirm-go" href="#" target="_blank" rel="noopener noreferrer">Continue</a><button type="button" id="portalconfirm-stay">Stay in The Lobby</button></div></div>';
   document.body.append(conf);
   const gate = document.createElement('div'); gate.id = 'lobby2ov';
-  gate.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="lobby2-title"><button class="x" type="button" aria-label="Close">✕</button><h2 id="lobby2-title">Lobby 2.0 — Coming Soon</h2><p>The Lobby 2.0 gate is closed for now. This preview keeps Lobby 1.0 geometry and interactions in place.</p><div class="acts"><button type="button" id="lobby2-ok">Back to The Portal</button></div></div>';
+  gate.innerHTML = '<div class="b" role="dialog" aria-modal="true" aria-labelledby="lobby2-title"><button class="x" type="button" aria-label="Close">✕</button><h2 id="lobby2-title">The Lobby 2.0</h2><p>You are inside the Lobby 2.0 realistic visual draft. Avatar movement, Trait Builder, The Portal, and B34N5 tools stay available in this lounge.</p><div class="acts"><button type="button" id="lobby2-ok">Back to The Portal</button></div></div>';
   document.body.append(gate);
   const closeAll = () => {
     ov.classList.remove('on'); conf.classList.remove('on'); gate.classList.remove('on');
@@ -203,7 +203,7 @@ function openGate() {
 }
 
 function build(scene, THREE, FLOOR, colliders) {
-  const group = new THREE.Group(); group.name = 'theportal';
+  const group = new THREE.Group(); group.name = 'theportal'; group.userData.lobby2keep = true;
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(5.4, 40),
     new THREE.MeshStandardMaterial({ color: 0x10182c, roughness: 0.42, metalness: 0.28, envMapIntensity: 0.55 })

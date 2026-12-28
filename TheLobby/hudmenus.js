@@ -59,6 +59,9 @@ export function initHudMenus(opt = {}) { if (document.getElementById('hmenu')) r
   { const ib = document.getElementById('inviteBtn'); if (ib) { const c = document.createElement('button'); c.type = 'button'; c.id = 'hmInvite'; c.textContent = '📨 Invite';
     c.onclick = () => { ib.click(); close(); }; sp.append(c); } }
 if (opt.perf) { const lw = document.createElement('button'); lw.type = 'button'; const lt = () => lw.textContent = `Lightweight mode: ${opt.perf.low ? 'ON' : 'OFF'}`; lt(); const _poc = opt.perf.onchange; opt.perf.onchange = (low) => { _poc && _poc(low); lt(); }; lw.onclick = () => { opt.perf.manual = true; opt.perf.apply(!opt.perf.low); }; sp.append(lw); }
+  { const qb = document.createElement('button'); qb.type = 'button'; qb.id = 'hmQuality';
+    const qt = () => { const q = window.__lobbyQuality; qb.textContent = `Graphics: ${q && q.quality ? 'Quality' : 'Performance'}`; };
+    qt(); qb.onclick = () => { if (window.__lobbyQuality) window.__lobbyQuality.toggle(); qt(); }; sp.append(qb); }
   { const rm = document.createElement('button'); rm.type = 'button'; rm.id = 'hmMotion';
     const rt = () => { const on = typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches; rm.textContent = `Reduce motion: ${on ? 'ON' : 'OFF'}`; rm.setAttribute('aria-pressed', on ? 'true' : 'false'); };
     rt(); rm.onclick = () => { const on = typeof window.__reduceMotion === 'function' ? window.__reduceMotion() : false; if (window.__setReduceMotion) window.__setReduceMotion(!on); rt(); };

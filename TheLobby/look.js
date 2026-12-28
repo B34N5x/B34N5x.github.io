@@ -1,8 +1,7 @@
 // © B34N5 2026. All rights reserved.
 // Lobby 1.0 look pipeline with Lobby 2.0 hooks.
-// Default mode is Standard and matches the current Lobby 1.0 renderer, lights, and bloom.
-// Realistic is reserved for a later pass (PBR maps, HDRI, ACES, bloom, soft shadows)
-// and is not switched on unless a future toggle asks for it.
+// Lobby 2.0 draft defaults to Realistic: PBR maps, HDRI, ACES, bloom, soft shadows.
+// Standard remains available as a fallback look.
 import * as THREE from './lib/three.module.js';
 
 export const LOOK_STANDARD = 'standard';
@@ -54,7 +53,7 @@ export function createLook({ renderer, scene, composer, bloom, sun }) {
     state.mode = next;
     const realistic = next === LOOK_REALISTIC;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = realistic ? 1.05 : (renderer.toneMappingExposure || 1.2);
+    renderer.toneMappingExposure = realistic ? 0.66 : (renderer.toneMappingExposure || 1.2);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (sun) {
@@ -86,7 +85,7 @@ export function createLook({ renderer, scene, composer, bloom, sun }) {
   }
 
   tagMaterials();
-  apply(LOOK_STANDARD);
+  apply(LOOK_REALISTIC);
   const api = {
     state,
     apply,

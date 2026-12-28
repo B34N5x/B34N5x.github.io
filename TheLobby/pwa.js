@@ -1,7 +1,7 @@
 // v34e: PWA bootstrap. Registers sw.js and keeps the install prompt for the Settings 'Install app' button.
 (function () {
   // v34g copy check: only run on our own hosts (static JS can still be copied; the licence is the real protection).
-  const h = location.hostname, ok = h === 'b34n5-lobby-test.pages.dev' || h.endsWith('.b34n5-lobby-test.pages.dev') || h === 'b34n5.xyz' || h === 'www.b34n5.xyz' || h === 'b34n5x.github.io' || h === 'the-lobby.apps.grok.bot' || h === 'localhost' || h === '127.0.0.1';
+  const h = location.hostname, ok = h === 'b34n5-lobby-test.pages.dev' || h.endsWith('.b34n5-lobby-test.pages.dev') || h === 'b34n5.xyz' || h === 'www.b34n5.xyz' || h === 'b34n5x.github.io' || h === 'the-lobby.apps.grok.bot' || h.endsWith('.apps.grok.bot') || h === 'localhost' || h === '127.0.0.1';
   if (!ok) { document.documentElement.innerHTML = '<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#08041a;color:#dff;font:18px system-ui;text-align:center"><div><h1>Unofficial copy</h1><p>The Lobby &copy; B34N5x. All rights reserved. Play it at the official site.</p></div>'; window.stop(); throw new Error('unofficial host'); }
   const beta = h.startsWith('beta.');
   if (beta && 'serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {}); if (self.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {}); } // beta: no offline copy
