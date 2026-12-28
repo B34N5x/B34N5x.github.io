@@ -15,9 +15,10 @@ import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
 import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
-import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=39';
-import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=61';
-import { mountSkinPreview, showSkinPreview } from './skinpreview.js?v=2';
+import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=40';
+import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=65';
+import { mountSkinPreview, showSkinPreview, buildWornAvatar } from './skinpreview.js?v=13';
+import { analyzeNftImage, applyPaletteToSpec, proceduralSampleArt, samplePaletteFromRGBA } from './nftpalette.js?v=3';
 window.__AVATAR_PIPELINE_VERSION = AVATAR_PIPELINE_VERSION;
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
@@ -510,8 +511,16 @@ export function sampleHeadAccessoryFromRGBA(data, w, h) {
   }
   const out = {};
   if (rs.length > 24 && rs.length > (furR.length * 0.12)) {
+    let minX = w, maxX = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const p = px(x, y); if (p[3] < 30 || dist(p) < 22) continue;
+      const chroma = Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]);
+      const L = (p[0] + p[1] + p[2]) / 3;
+      if (chroma > 40 && L > 30 && L < 200) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    }
     out.mask = hex(median(rs), median(gs), median(bs));
     out.maskKind = 'eyemask';
+    out.maskSpan = (maxX - minX) / Math.max(1, x1 - x0);
   }
   if (hairR.length > 12) out.hair = hex(median(hairR), median(hairG), median(hairB));
   return out;
@@ -601,9 +610,11 @@ export async function applyCollectionAvatar(item) {
                 const purplish = b > g + 20 && r > 80 && chroma > 40; // purple mask (hero mask)
                 const blueEye = !purplish && b > r + 30 && b > g + 15 && r < 110; // cyan/blue pupil only
                 const darkBand = L < 70 && chroma < 40; // black/grey domino
-                apply = !blueEye && (redish || purplish || darkBand || (chroma > 55 && L > 40 && L < 180));
+                const band = head.maskSpan || 0;
+                apply = !blueEye && band > 0.42 && (redish || purplish || darkBand || (chroma > 55 && L > 40 && L < 180));
               }
-              if (apply) {
+              const traitMask = (meta.attributes || []).some(a => /mask|domino/i.test(String(a.trait_type || '') + ' ' + String(a.value || '')));
+              if (apply && traitMask) {
                 spec.features.mask = { kind: head.maskKind || 'eyemask', colour: head.mask, from: 'image-head' };
                 spec.features.headwear = spec.features.headwear || { kind: 'eyemask', colour: head.mask, from: 'image-head' };
                 spec.matched = [...new Set([...(spec.matched || []), 'mask:eyemask', 'headwear:eyemask'])];
@@ -672,9 +683,29 @@ export async function applyCollectionAvatar(item) {
       } catch (e) { console.warn('[voxel/armour-palette] image load failed', e); }
     }
   }
+  // v4.0: sample the live NFT pixels when the image can be read; otherwise keep trait colours.
+  {
+    const src = item.src || meta.image || item.image;
+    let art = null;
+    if (src) art = await analyzeNftImage(src);
+    if ((!art || !art.canvas) && !src) {
+      const canvas = proceduralSampleArt(item.name, spec);
+      art = { canvas, image: canvas, palette: null, blocked: false };
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        art.palette = samplePaletteFromRGBA(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      } catch { /* sample art stays visual-only */ }
+    }
+    if (art && art.palette) applyPaletteToSpec(spec, art.palette);
+    if (art && art.canvas) spec.artCanvas = art.canvas;
+    if (art && art.image) spec.artImage = art.image;
+    spec.paletteBlocked = !!(art && art.blocked);
+    window.__lastArtPalette = spec.artPalette || null;
+    window.__lastSpec = spec;
+  }
   if (spec.florist && col.id && !floristQueue.includes(col.id)) floristQueue.push(col.id); // taxonomy: abstract still queued for florist projector
   if (spec.type === 'art') { skinChar.visible = false; wisp.visible = true; return false; } // legacy guard (readTraits now ensures playable generic)
-  if (char3d) skinChar.remove(char3d); char3d = buildAvatar(spec); char3d.userData.grow = 0; char3d.rotation.y = Math.PI; skinChar.add(char3d); stagePrep(char3d); skinSprite.visible = false; ensureBlobShadow(skinChar);
+  if (char3d) skinChar.remove(char3d); char3d = buildWornAvatar(spec); char3d.userData.grow = 0; char3d.rotation.y = Math.PI; skinChar.add(char3d); stagePrep(char3d); skinSprite.visible = false; ensureBlobShadow(skinChar);
   const ab = document.getElementById('aura'); ab.hidden = spec.tier !== 'Legendary'; // '+1 AURA' only while wearing a Legendary
   if (!ab.hidden) { const on = localStorage.getItem('ledgerAura') !== 'off'; ab.textContent = `+1 AURA: ${on ? 'ON' : 'OFF'}`; ab.setAttribute('aria-pressed', on); }
   const _map = await loadTraitMap(); moves && moves.set(spec, _map); // step 13e: movement profile, STANCE, Legendary boost, emotes
@@ -684,7 +715,7 @@ export async function applyCollectionAvatar(item) {
 // v15b: slower staged transform (~2.8s, eased): Drop swirls + dissolves, then the avatar builds up part by part:
 // body -> face/eyes (small parts) -> traits (hat/mask) -> held props -> aura. Visibility toggles only (no extra draw cost).
 const MT = 2.8, ST = [0.7, 1.2, 1.65, 2.05, 2.35], ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-function stagePrep(root) { const body = root.children[0], list = []; body && body.updateMatrixWorld(true);
+function stagePrep(root) { if (root && root.userData && root.userData.renderMode === 'relief') { root.userData.stageList = []; return; } const body = root.children[0], list = []; body && body.updateMatrixWorld(true);
   root.traverse(o => { if (o === root || !(o.isMesh || o.isSprite || o.isPoints) || (o.parent && o.parent.isMesh)) return; let st = null, a = o;
     while (a && a !== root) { if (a.userData && a.userData.stage != null) { st = a.userData.stage; break; } if (a === body) break; a = a.parent; }
     if (st == null) { if (!body || a !== body) st = 4; else { const g = o.geometry; if (g && !g.boundingSphere) g.computeBoundingSphere(); const sc = o.getWorldScale(new THREE.Vector3()); st = g && g.boundingSphere && g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) >= 0.09 ? 0 : 1; } }
@@ -1145,6 +1176,18 @@ window.__stepN = async (n, input) => {
 window.__getChar3d = () => char3d; window.__skinVisible = () => skinChar.visible;
 window.__renderer = renderer; window.__composer = composer;
 window.__applyCollectionAvatar = applyCollectionAvatar;
+window.__rebuildWornAvatar = () => {
+  const spec = window.__lastSpec;
+  if (!spec) { showSkinPreview(null); return; }
+  if (char3d) skinChar.remove(char3d);
+  char3d = buildWornAvatar(spec);
+  char3d.userData.grow = 1;
+  char3d.rotation.y = Math.PI;
+  skinChar.add(char3d);
+  stagePrep(char3d);
+  (char3d.userData.stageList || []).forEach(e => { e.o.visible = e.v; e.done = true; });
+  showSkinPreview(spec);
+};
 window.__skin = i => applyCollectionAvatar((collections[0] && collections[0].items || [])[i]);
 if (char3d && window.__lastSpec) loadTraitMap().then(m => { moves.set(window.__lastSpec, m); abil.set(window.__lastSpec, m); });
 window.__ctl = ctl; // dojo hook later: ctl.hurt(dir)

@@ -1,5 +1,5 @@
 {
-  "about": "Trait Builder v3.0 keyword map. Species matching scores the longest keyword across trait values, trait names, NFT name, description, and collection. Fuzzy whole-word + light stem. Never stores wallet data.",
+  "about": "Trait Builder v4.0 keyword map. Species matching scores the longest keyword across trait values, trait names, NFT name, description, and collection. Fuzzy whole-word + light stem. Never stores wallet data.",
   "types": {
     "capsule": [
       "bean",

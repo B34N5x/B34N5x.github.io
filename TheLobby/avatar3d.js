@@ -6,7 +6,8 @@
 import * as THREE from './lib/three.module.js';
 import { nearestMaskPart, buildFeatures, applyTierGlow } from './parts.js?v=12';
 import { buildItem, addHat } from './items3d.js'; // step 23
-import { AVATAR_PIPELINE_VERSION, SPECIES_PROFILES, SPECIES_GAIT, dressSpecies, speciesOwnsFace, speciesOwnsWings, mountAnchors, seatOnAnchors, applyPattern, applyAura, tickAura, tickCollectibleIdle, coatMaterial } from './avatar_species.js?v=11';
+import { AVATAR_PIPELINE_VERSION, SPECIES_PROFILES, SPECIES_GAIT, dressSpecies, speciesOwnsFace, speciesOwnsWings, mountAnchors, seatOnAnchors, applyPattern, applyAura, tickAura, tickCollectibleIdle, coatMaterial, sculptHeadGeometry } from './avatar_species.js?v=17';
+import { RoundedBoxGeometry } from './lib/addons/geometries/RoundedBoxGeometry.js';
 export { AVATAR_PIPELINE_VERSION };
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o));
 const S = (r, w = 32, h = 20) => new THREE.SphereGeometry(r, w, h);
@@ -453,20 +454,27 @@ function buildAvatarBase(spec) {
   const P = T[spec.type] || T.human, col = spec.colours.body || '#9a9aa0', acc = spec.colours.accent;
   const dressed = speciesOwnsFace(spec.type);
   const m = coatMaterial(spec, col);
-  const dark = mat(shade(col, 0.45)), light = mat(new THREE.Color(col).lerp(new THREE.Color('#fff'), 0.45)), ink = mat('#15151a', { roughness: 0.3 });
+  const torsoHex = (spec.artPalette && spec.artPalette.torso) || (spec.colours && spec.colours.clothes) || col;
+  const torsoMat = torsoHex && torsoHex !== col ? coatMaterial(spec, torsoHex) : m;
+  const dark = mat(shade(col, 0.45)), light = mat(new THREE.Color(torsoHex || col).lerp(new THREE.Color('#fff'), 0.45)), ink = mat('#15151a', { roughness: 0.3 });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.userData.spec = spec; root.userData.pipelineVersion = AVATAR_PIPELINE_VERSION;
   const [br, bl] = P.body, hipY = 0.42, torsoY = hipY + bl / 2 + br * 0.6;
   // torso
-  const torso = mesh(P.bones ? cap(0.08, bl) : (P.armour ? new THREE.BoxGeometry(br * 1.35, bl * 0.85, br * 0.9) : cap(br, bl * 0.6)), P.bones ? m : m, 0, torsoY, 0); body.add(torso);
+  body.name = 'torsoPivot';
+  const hr = P.head || 0.3;
+  const torso = mesh(P.bones ? cap(0.08, bl) : (P.armour ? new RoundedBoxGeometry(br * 1.35, bl * 0.85, br * 0.9, 4, 0.06) : cap(br, bl * 0.6)), P.bones ? m : torsoMat, 0, torsoY, 0); body.add(torso);
+  const neck = new THREE.Group(); neck.name = 'neckPivot'; neck.position.set(0, torsoY + bl * 0.38, 0); body.add(neck);
+  neck.add(mesh(new THREE.CylinderGeometry(hr * 0.34, hr * 0.42, hr * 0.38, 18), m, 0, hr * 0.08, 0));
   if (P.bones) for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(0.17 - i * 0.015, 0.025, 10, 28, Math.PI * 1.6), m, 0, torsoY + 0.18 - i * 0.09, 0); r.rotation.set(Math.PI / 2, 0, Math.PI * 0.7); body.add(r); }
   else if (!P.metal && !P.armour && spec.type !== 'bean') { const belly = mesh(S(br * 0.8), light, 0, torsoY - 0.02, br * 0.32); belly.scale.set(0.8, 1, 0.5); body.add(belly); }
   applyPattern(body, spec, br, torsoY);
   // head (bean = head and body are one pod)
-  const head = new THREE.Group(); const hr = P.head || 0.3; head.position.set(0, P.head ? torsoY + bl * 0.5 + hr * 0.9 : torsoY + 0.18, P.head ? 0.02 : 0.2); body.add(head);
+  const head = new THREE.Group(); head.name = 'headPivot'; head.position.set(0, P.head ? torsoY + bl * 0.5 + hr * 0.9 : torsoY + 0.18, P.head ? 0.02 : 0.2); body.add(head);
   if (P.head) {
-    const h = mesh(P.armour ? new THREE.BoxGeometry(hr * 1.55, hr * 1.45, hr * 1.5) : S(hr, 40, 28), m);
+    const h = mesh(P.armour ? new RoundedBoxGeometry(hr * 1.55, hr * 1.45, hr * 1.5, 4, 0.08) : sculptHeadGeometry(hr), m);
     if (P.metal && !P.armour) h.scale.set(1.05, 0.9, 1);
     if (spec.type === 'frog') h.scale.set(1.2, 0.75, 1);
+    if (spec.type === 'robot') h.scale.set(1.08, 0.92, 1.02);
     if (P.armour) h.material = mat(shade(col, 0.35), { metalness: 0.5, roughness: 0.4, flatShading: true }); // dark under-suit, plates/helmet cover
     head.add(h);
   }
@@ -505,8 +513,8 @@ function buildAvatarBase(spec) {
   // limbs (pivot groups so they swing) — upright biped only (all-fours reverted 2026-11-05)
   const limb = (x, y, len, r, mt) => { const g = new THREE.Group(); g.position.set(x, y, 0); const l = mesh(P.bones ? new THREE.CylinderGeometry(0.025, 0.025, len, 8) : cap(r, len), mt, 0, -len / 2, 0); g.add(l); g.add(mesh(S(r * 1.25), mt, 0, -len - r * 0.3, 0.02)); body.add(g); return g; };
   const armLen = P.longArms ? 0.38 : 0.24, shY = torsoY + bl * 0.25;
-  const arms = [-1, 1].map(s => { const a = limb(s * (br + 0.03), shY, armLen, 0.06, m); a.rotation.z = s * 0.25; return a; });
-  const legs = [-1, 1].map(s => limb(s * br * 0.45, hipY, hipY - 0.12, 0.075, P.bones ? m : dark));
+  const arms = [-1, 1].map(s => { const a = limb(s * (br + 0.03), shY, armLen, 0.06, m); a.name = s < 0 ? 'armPivotL' : 'armPivotR'; a.rotation.z = s * 0.25; return a; });
+  const legs = [-1, 1].map(s => { const l = limb(s * br * 0.45, hipY, hipY - 0.12, 0.075, P.bones ? m : dark); l.name = s < 0 ? 'legPivotL' : 'legPivotR'; return l; });
   const dressedTail = dressed ? dressSpecies(spec.type, { head, body, arms, legs, hr, br, fz, hipY, torsoY, fur: m, light, dark, ink, spec, tail: null }) : null;
   // Space-armour plating: ONLY when type=armour (explicit ranger/zerp / Helmet+Body-Armor).
   // Never from vest/jacket/shirt/camo — those use the clothing pass below.

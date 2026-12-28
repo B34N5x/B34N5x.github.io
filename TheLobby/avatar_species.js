@@ -1,9 +1,10 @@
 // © B34N5 2026. All rights reserved.
-// Trait Builder v3.0 modular species silhouettes for The Lobby.
+// Trait Builder v4.0 modular species silhouettes for The Lobby.
+// 3D procedural architecture inspired by img2threejs by @NickDevFE (Apache-2.0).
 // Every mesh is original procedural geometry. No collection artwork or logos.
 import * as THREE from './lib/three.module.js';
 
-export const AVATAR_PIPELINE_VERSION = 'v3.0';
+export const AVATAR_PIPELINE_VERSION = 'v4.0';
 
 const mesh = (g, m, x = 0, y = 0, z = 0) => {
   const o = new THREE.Mesh(g, m);
@@ -74,6 +75,20 @@ function microTex(kind) {
   };
   TEX[kind] = canvasTex(makers[kind] || makers.fur);
   return TEX[kind];
+}
+
+export function sculptHeadGeometry(hr) {
+  const pts = [
+    [0.012, -hr * 0.96],
+    [hr * 0.42, -hr * 0.86],
+    [hr * 0.78, -hr * 0.52],
+    [hr * 0.98, -hr * 0.08],
+    [hr * 1.0, hr * 0.22],
+    [hr * 0.82, hr * 0.58],
+    [hr * 0.38, hr * 0.86],
+    [0.012, hr * 0.98]
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  return new THREE.LatheGeometry(pts, 36);
 }
 
 export function coatMaterial(spec, colour) {
@@ -218,6 +233,7 @@ export function buildHareEars(head, { hr, fur, inner }) {
   const ears = [];
   [-1, 1].forEach(s => {
     const ear = new THREE.Group();
+    ear.name = 'earPivot';
     ear.userData.ear = 1;
     ear.userData.species = 'hare';
     ear.position.set(s * hr * 0.42, hr * 0.82, -0.02);
@@ -270,6 +286,7 @@ export function buildHarePaws(arms, legs, fur, pad) {
 
 export function buildHareTail(body, { hipY, br, fur, light }) {
   const tail = new THREE.Group();
+  tail.name = 'tailPivot';
   tail.position.set(0, hipY + 0.08, -br * 0.95);
   tail.userData.species = 'hare';
   tail.add(mesh(new THREE.SphereGeometry(0.095, 16, 12), light, 0, 0.02, -0.02));
@@ -528,11 +545,14 @@ function dressDragon(ctx) {
 }
 
 function dressRobot(ctx) {
-  const { head, body, hr, fz, fur, torsoY, br } = ctx;
-  const plate = mesh(new THREE.BoxGeometry(hr * 1.72, hr * 1.48, hr * 1.52), fur);
+  const { head, body, hr, fz, fur, torsoY, br, spec } = ctx;
+  const plate = mesh(new THREE.SphereGeometry(hr * 1.02, 32, 22), fur);
+  plate.scale.set(1.08, 0.92, 1.02);
   head.add(plate);
-  head.add(mesh(new THREE.BoxGeometry(hr * 1.78, 0.03, hr * 1.56), mat('#d8dee6', { metalness: 0.7, roughness: 0.25 }), 0, hr * 0.72, 0));
-  const visor = mesh(new THREE.BoxGeometry(hr * 1.22, 0.085, 0.05), mat('#5ff8ff', { emissive: '#3ad0e0', emissiveIntensity: 0.95, metalness: 0.45, roughness: 0.16 }), 0, 0.03, fz + 0.02);
+  head.add(mesh(new THREE.CylinderGeometry(hr * 0.92, hr * 0.92, 0.03, 28), mat('#d8dee6', { metalness: 0.7, roughness: 0.25 }), 0, hr * 0.72, 0));
+  const visorCol = (spec.colours && (spec.colours.visor || spec.colours.accent)) || '#5ff8ff';
+  const visor = mesh(new THREE.CapsuleGeometry(0.04, hr * 1.05, 6, 12), mat(visorCol, { emissive: visorCol, emissiveIntensity: 0.85, metalness: 0.45, roughness: 0.16 }), 0, 0.03, fz + 0.02);
+  visor.rotation.z = Math.PI / 2;
   head.add(visor);
   [-1, 1].forEach(s => {
     head.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8), mat('#8a9098', { metalness: 0.75, roughness: 0.28 }), s * hr * 0.42, hr + 0.1, 0));
@@ -638,7 +658,7 @@ export function mountAnchors(root, { head, body, arms, hr, br, fz, type }) {
     hare: hr * 1.02, bear: hr * 0.92, frog: hr * 0.78, bird: hr * 0.88, dragon: hr * 0.78,
     alien: hr * 0.98, robot: hr * 0.92, cat: hr * 0.86, dog: hr * 0.9, tiger: hr * 0.86
   }[type] ?? hr * 0.9;
-  hat.position.set(0, hatY, type === 'frog' ? -0.04 : type === 'dog' ? -0.02 : 0);
+  hat.position.set(0, hatY, type === 'frog' ? 0.06 : type === 'dog' ? -0.02 : 0);
   eye.position.set(0, type === 'frog' ? hr * 0.42 : 0.045, fz + 0.03);
   back.position.set(0, 0.16, -br * 0.88);
   tailA.position.set(0, 0.05, -br * 0.92);
@@ -665,12 +685,12 @@ export function seatOnAnchors(root) {
   const hat = root.getObjectByName('headwear');
   if (hat && root.userData.hatAnchor && hat.parent !== root.userData.hatAnchor) {
     root.userData.hatAnchor.add(hat);
-    hat.position.set(0, 0, type === 'frog' ? -0.02 : 0.01);
+    hat.position.set(0, 0, type === 'frog' ? 0.08 : 0.01);
     let sc = HAT_SCALE[type] ?? 0.86;
     if (variant === 'fox') sc = hat.userData.kind === 'helmet' ? 0.5 : 0.62;
-    if (hat.userData.kind === 'crown') sc = type === 'frog' ? 1.05 : Math.min(sc, 0.78);
+    if (hat.userData.kind === 'crown') sc = type === 'frog' ? 1.12 : Math.min(sc, 0.78);
     if (hat.userData.kind === 'wizard') sc = type === 'dog' ? 0.78 : Math.min(Math.max(sc, 0.62), 0.74);
-    if (type === 'frog') hat.position.y = 0.02;
+    if (type === 'frog') hat.position.y = 0.24;
     if (hat.userData.kind === 'halo') sc = Math.max(sc, 0.9);
     if (hat.userData.kind === 'wizard' || hat.userData.kind === 'cowboy') sc *= 0.95;
     hat.scale.setScalar(sc);

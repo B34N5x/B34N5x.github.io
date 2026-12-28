@@ -4,7 +4,7 @@ import { nearestAccessory, detectFromMeta } from './parts.js';
 // -> { type, features, colours, tier, florist, fallback?, matched }. Keyword map: traits_map.json.
 // Robust: never throws; abstract / image-only / no-trait -> playable generic capsule (palette tint).
 let MAP = null;
-export async function loadTraitMap(url = 'traits_map.json?v=4') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
+export async function loadTraitMap(url = 'traits_map.json?v=5') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
 export function setTraitMap(m) { MAP = m; }
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

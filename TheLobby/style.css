@@ -298,17 +298,22 @@ body.touch #tpad,.lay-touch #tpad,#tpad.tp-lobby{display:block!important}
 .nftpick-lobby select{width:100%;margin:4px 0 8px;padding:8px;min-height:44px;border-radius:8px;background:#140c2a;color:#fff;border:1px solid #22f0ff}
 #skinpanel{width:min(380px,calc(100vw - 28px));max-height:min(78dvh,640px);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .skinpreview{margin:8px 0 10px;border:1px solid #22f0ff55;border-radius:12px;background:#100a22;overflow:hidden}
+.avatar-mode{display:flex;gap:6px;padding:8px 8px 0}
+.avatar-mode button{flex:1;min-height:44px;border-radius:10px;border:1px solid #22f0ff66;background:#140c2a;color:#dff;font:600 12px/1.2 sans-serif;cursor:pointer;touch-action:manipulation}
+.avatar-mode button.on,.avatar-mode button[aria-pressed="true"]{border-color:#7fe6ff;background:#1c2a44;color:#fff}
 .skinpreview-label{margin:8px 10px 4px!important;font-size:12px;color:#9ee}
 .skinpreview-canvas{display:block;width:100%;height:180px;touch-action:none;cursor:grab;background:#100a22}
-.trait-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 10px}
+.trait-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 6px}
 .trait-chip{font:600 11px/1.2 sans-serif;padding:5px 8px;border-radius:999px;border:1px solid #7fe6ff66;background:#1a1233;color:#dff}
+.trait-credit{margin:0 10px 10px!important;font-size:11px;line-height:1.35;color:#9ad7ff;opacity:.9}
 @media (max-width:480px){
   #skinpanel{width:calc(100vw - 16px);left:8px;right:8px;max-width:none;top:max(52px,calc(8px + env(safe-area-inset-top)));max-height:calc(100dvh - 168px - env(safe-area-inset-bottom));z-index:40}
   .nftpick-strip .nftpick-tile{width:92px}
   .nftpick-grid{grid-template-columns:repeat(2,1fr);max-height:min(50vh,420px)}
   .skinpreview-canvas{height:200px}
   .sample-strip{padding-bottom:18px}
-  body:has(#skinpanel.on) #abil,body:has(#skinpanel.on) #hmenu,body:has(#skinpanel.on) #viewbtn,body:has(#skinpanel.on) .rbtn,body:has(#skinpanel.on) #rooms,body:has(#skinpanel.on) #roomchat{visibility:hidden}
+  body:has(#skinpanel.on) #abil,body:has(#skinpanel.on) #hmenu,body:has(#skinpanel.on) #viewbtn,body:has(#skinpanel.on) .rbtn,body:has(#skinpanel.on) #rooms,body:has(#skinpanel.on) #roomchat,body:has(#skinpanel.on) header.top,body:has(#skinpanel.on) #wallet,body:has(#skinpanel.on) #walletBtn,body:has(#skinpanel.on) #hudgear,body:has(#skinpanel.on) #hud,body:has(#skinpanel.on) #hub,body:has(#skinpanel.on) #minimap,body:has(#skinpanel.on) #joy,body:has(#skinpanel.on) #tpad{visibility:hidden!important;pointer-events:none!important}
+  body:has(#skinpanel.on) #hmenu,body:has(#skinpanel.on) #walletBtn,body:has(#skinpanel.on) #hudgear,body:has(#skinpanel.on) #tpad,body:has(#skinpanel.on) #joy{display:none!important}
 }
 
 /* Arcade in-page overlay — keeps lobby (and in-memory Sign-in) alive */
