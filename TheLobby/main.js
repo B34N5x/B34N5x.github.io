@@ -15,8 +15,9 @@ import { UnrealBloomPass } from './lib/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from './lib/addons/postprocessing/OutputPass.js';
 import { showPrompt, trackLabel, buildRestroom, polishTick, buildEggs, cosmicSky, buildLounge, buildAiNote } from './polish.js?v=7';
 import { buildProps, interactables, openNews, isNewsOpen } from './props.js';
-import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=37';
-import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=57';
+import { readTraits, loadTraitMap, mergeProfile } from './traits.js?v=39';
+import { buildAvatar, AVATAR_PIPELINE_VERSION } from './avatar3d.js?v=61';
+import { mountSkinPreview, showSkinPreview } from './skinpreview.js?v=2';
 window.__AVATAR_PIPELINE_VERSION = AVATAR_PIPELINE_VERSION;
 import { setupMoves } from './moves.js?v=8';
 import { setupAbilities } from './abilities.js?v=11';
@@ -569,14 +570,14 @@ export function sampleAttire(img, opts = {}) {
 
 export async function applyCollectionAvatar(item) {
   wornName = item ? item.name : null; wornTraits = null; window.__lobbySkin = item ? { id: String(item.name).replace(/[^\w.-]/g, '').slice(0, 64), img: item.src } : null; window.dispatchEvent(new Event('lobbyskin'));
-  if (!item) { skinChar.visible = false; wisp.visible = true; if (window.__wispBlob) window.__wispBlob.visible = true; document.getElementById('skintag').textContent = 'Skin: Drop ▾'; document.getElementById('aura').hidden = true; moves && moves.set(null); abil && abil.set(null); return true; }
+  if (!item) { skinChar.visible = false; wisp.visible = true; if (window.__wispBlob) window.__wispBlob.visible = true; document.getElementById('skintag').textContent = 'Skin: Drop ▾'; document.getElementById('aura').hidden = true; moves && moves.set(null); abil && abil.set(null); window.__lastSpec = null; showSkinPreview(null); return true; }
   document.getElementById('skintag').textContent = `Skin: ${item.name} ▾`; // in-memory only, never persisted
   const col = collections.find(c => c.items.some(i => i.name === item.name && i.src === item.src)) || (item.issuer && [...collections, ...holderCollections].find(c => c.issuer === item.issuer && (c.taxon == null || c.taxon === item.taxon))) || {}; // v29: My NFTs tiles get their collection's full profile (verified + signature held items + tiers) like the prebuilt path
   let meta = { name: item.name, attributes: [] }; try { if (item.metaInline) meta = item.metaInline; else if (item.meta) meta = await (await fetch(item.meta)).json(); } catch (e) { /* no metadata: falls back to art */ }
   meta = Object.assign({}, meta, { attributes: [...(meta.attributes || []), ...(col.baseAttributes || [])] });
   await loadTraitMap(); const j = async u => { try { return u ? await (await fetch(u)).json() : null; } catch (e) { return null; } };
   const spec = mergeProfile(readTraits(meta), await j(item.profile), await j(item.profileVerified || col.profileVerified), col.collectionProfile); spec.seed = item.seed || item.name; window.__lastSpec = spec; wornTraits = traitsFromSpec(spec, col.id || col.name);
-  // Opt-in voxel overlay (Power Zerp experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
+  // Opt-in voxel overlay (armour collectible experiment): item.voxel = true|{...opts}. Loads NFT image; never default.
   // Also sample armour helmet/body/visor colours from art so black helmet art => black battle helmet.
   {
     const src = item.src || meta.image || item.image;
@@ -590,14 +591,14 @@ export async function applyCollectionAvatar(item) {
           if (head) {
             if (head.mask && !spec.features.mask && !spec.features.headwear) {
               // Apply only when the stripe looks like a real mask (red/dark/high-chroma band).
-              // Skip blue/cyan pupils (PARC Blue Eyes) and plain fur — keep purple/red hero masks (BEAR).
+              // Skip blue/cyan pupils (blue eye traits) and plain fur — keep purple/red hero masks (hero mask).
               const mh = head.mask; let apply = false;
               if (mh && mh[0] === '#' && mh.length >= 7) {
                 const r = parseInt(mh.slice(1, 3), 16), g = parseInt(mh.slice(3, 5), 16), b = parseInt(mh.slice(5, 7), 16);
                 const chroma = Math.max(r, g, b) - Math.min(r, g, b);
                 const L = (r + g + b) / 3;
                 const redish = r > g + 25 && r > b + 10; // hero red mask
-                const purplish = b > g + 20 && r > 80 && chroma > 40; // purple mask (BEAR)
+                const purplish = b > g + 20 && r > 80 && chroma > 40; // purple mask (hero mask)
                 const blueEye = !purplish && b > r + 30 && b > g + 15 && r < 110; // cyan/blue pupil only
                 const darkBand = L < 70 && chroma < 40; // black/grey domino
                 apply = !blueEye && (redish || purplish || darkBand || (chroma > 55 && L > 40 && L < 180));
@@ -678,7 +679,7 @@ export async function applyCollectionAvatar(item) {
   if (!ab.hidden) { const on = localStorage.getItem('ledgerAura') !== 'off'; ab.textContent = `+1 AURA: ${on ? 'ON' : 'OFF'}`; ab.setAttribute('aria-pressed', on); }
   const _map = await loadTraitMap(); moves && moves.set(spec, _map); // step 13e: movement profile, STANCE, Legendary boost, emotes
   abil && abil.set(spec, _map); // preview: trait abilities (laser / flight / charge / aura / slash)
-  pendingTex = true; startBurst(); return true;
+  pendingTex = true; startBurst(); showSkinPreview(spec); return true;
 }
 // v15b: slower staged transform (~2.8s, eased): Drop swirls + dissolves, then the avatar builds up part by part:
 // body -> face/eyes (small parts) -> traits (hat/mask) -> held props -> aura. Visibility toggles only (no extra draw cost).
@@ -751,24 +752,25 @@ function updateSkin(t, dt) {
     panel.append(head);
     // Drop (default wisp)
     const drop = document.createElement('button'); drop.type = 'button'; drop.className = 'nftpick-drop'; drop.textContent = 'Drop (default)';
-    drop.addEventListener('click', () => { applyCollectionAvatar(null); tag.textContent = 'Skin: Drop ▾'; panel.classList.remove('on'); });
+    drop.addEventListener('click', () => { applyCollectionAvatar(null); tag.textContent = 'Skin: Drop ▾'; });
     panel.append(drop);
-    // Built-in samples so a species can be previewed without pasting a wallet.
+    mountSkinPreview(panel);
+    // Built-in samples are original B34N5 archetypes. Live wallet NFTs still match by generic species keywords.
     const samples = [
-      { name: 'Bad Hares', metaInline: { name: 'Bad Hare', collection: { name: 'Bad Hares' }, attributes: [{ trait_type: 'Species', value: 'Hare' }, { trait_type: 'Hat', value: 'Top Hat' }, { trait_type: 'Fur', value: 'Brown' }] } },
-      { name: 'Plush Bear', metaInline: { name: 'Plush Bear', attributes: [{ trait_type: 'Species', value: 'Bear' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Material', value: 'Plush' }] } },
+      { name: 'Street Hare', metaInline: { name: 'Street Hare', collection: { name: 'B34N5 Samples' }, attributes: [{ trait_type: 'Species', value: 'Hare' }, { trait_type: 'Hat', value: 'Top Hat' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Clothes', value: 'Jacket' }] } },
       { name: 'Cyber Cat', metaInline: { name: 'Cyber Cat', attributes: [{ trait_type: 'Species', value: 'Cat' }, { trait_type: 'Material', value: 'Neon' }, { trait_type: 'Fur', value: 'Grey' }, { trait_type: 'Aura', value: 'Neon' }] } },
-      { name: 'Fox Knight', metaInline: { name: 'Fox Knight', attributes: [{ trait_type: 'Species', value: 'Fox' }, { trait_type: 'Hat', value: 'Helmet' }, { trait_type: 'Fur', value: 'Orange' }] } },
-      { name: 'Frog Wizard', metaInline: { name: 'Frog Wizard', attributes: [{ trait_type: 'Species', value: 'Frog' }, { trait_type: 'Hat', value: 'Wizard Hat' }, { trait_type: 'Skin', value: 'Green' }] } },
-      { name: 'Mech Robot', metaInline: { name: 'Mech Robot', attributes: [{ trait_type: 'Species', value: 'Robot' }, { trait_type: 'Material', value: 'Chrome' }, { trait_type: 'Eyes', value: 'Visor' }] } },
-      { name: 'Dragon', metaInline: { name: 'Dragon', attributes: [{ trait_type: 'Species', value: 'Dragon' }, { trait_type: 'Skin', value: 'Green' }, { trait_type: 'Wings', value: 'Wings' }] } },
-      { name: 'B34N5 Bean', metaInline: { name: 'B34N5 Bean', attributes: [{ trait_type: 'Species', value: 'Bean' }, { trait_type: 'Body', value: 'Tan' }] } }
+      { name: 'Cozy Bear', metaInline: { name: 'Cozy Bear', attributes: [{ trait_type: 'Species', value: 'Bear' }, { trait_type: 'Fur', value: 'Brown' }, { trait_type: 'Material', value: 'Plush' }, { trait_type: 'Neck', value: 'Scarf' }] } },
+      { name: 'Frog King', metaInline: { name: 'Frog King', attributes: [{ trait_type: 'Species', value: 'Frog' }, { trait_type: 'Hat', value: 'Crown' }, { trait_type: 'Skin', value: 'Green' }] } },
+      { name: 'Neon Dragon', metaInline: { name: 'Neon Dragon', attributes: [{ trait_type: 'Species', value: 'Dragon' }, { trait_type: 'Skin', value: 'Green' }, { trait_type: 'Wings', value: 'Bat Wings' }, { trait_type: 'Aura', value: 'Neon' }] } },
+      { name: 'Mecha Bot', metaInline: { name: 'Mecha Bot', attributes: [{ trait_type: 'Species', value: 'Robot' }, { trait_type: 'Material', value: 'Chrome' }, { trait_type: 'Eyes', value: 'Visor' }] } },
+      { name: 'Fox Mage', metaInline: { name: 'Fox Mage', attributes: [{ trait_type: 'Species', value: 'Fox' }, { trait_type: 'Hat', value: 'Wizard Hat' }, { trait_type: 'Fur', value: 'Orange' }, { trait_type: 'Held', value: 'Staff' }] } },
+      { name: 'Classic B34N5', metaInline: { name: 'Classic B34N5', attributes: [{ trait_type: 'Species', value: 'Bean' }, { trait_type: 'Body', value: 'Tan' }, { trait_type: 'Eyes', value: 'X Eyes' }, { trait_type: 'Eyewear', value: 'Sunglasses' }, { trait_type: 'Hands', value: 'Blue' }, { trait_type: 'Held', value: 'XRP Coin' }] } }
     ];
     const sampleHead = document.createElement('p'); sampleHead.className = 'nftpick-h'; sampleHead.textContent = 'Sample Transformations';
     const sampleStrip = document.createElement('div'); sampleStrip.className = 'nftpick-strip sample-strip'; sampleStrip.setAttribute('role', 'listbox'); sampleStrip.setAttribute('aria-label', 'Sample Transformations');
     samples.forEach(s => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'nftpick-tile sample-tile'; b.textContent = s.name;
-      b.addEventListener('click', () => { applyCollectionAvatar({ name: s.name, metaInline: s.metaInline, seed: s.name }); tag.textContent = `Skin: ${s.name} ▾`; panel.classList.remove('on'); });
+      b.addEventListener('click', async () => { await applyCollectionAvatar({ name: s.name, metaInline: s.metaInline, seed: s.name }); tag.textContent = `Skin: ${s.name} ▾`; showSkinPreview(window.__lastSpec); });
       sampleStrip.append(b);
     });
     panel.append(sampleHead, sampleStrip);
@@ -779,10 +781,10 @@ function updateSkin(t, dt) {
     } else {
       // Touch-friendly horizontal strip (412 + desktop) + vertical wrap grid
       const strip = document.createElement('div'); strip.className = 'nftpick-strip'; strip.setAttribute('role', 'listbox'); strip.setAttribute('aria-label', 'Your NFTs');
-      mine.forEach(it => strip.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+      mine.forEach(it => strip.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       panel.append(strip);
       const grid = document.createElement('div'); grid.className = 'skingrid nftpick-grid';
-      mine.forEach(it => grid.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+      mine.forEach(it => grid.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       panel.append(grid);
     }
     // Secondary: opt-in lobby skins (not showcase samples)
@@ -796,7 +798,7 @@ function updateSkin(t, dt) {
       sel.addEventListener('change', () => {
         grid.replaceChildren();
         const c = collections.find(x => x.id === sel.value); if (!c) return;
-        c.items.forEach(it => grid.append(tile(it, (x) => { applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; panel.classList.remove('on'); })));
+        c.items.forEach(it => grid.append(tile(it, async (x) => { await applyCollectionAvatar(x); tag.textContent = `Skin: ${x.name} ▾`; showSkinPreview(window.__lastSpec); })));
       });
       det.append(sel, grid); panel.append(det);
     }

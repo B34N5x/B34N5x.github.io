@@ -4,9 +4,9 @@
 // Feet at y=0, ~1.3 tall, faces +Z. Controller drives it via ctl.blend / ctl.scale / ctl.speed.
 // Preview 2026-11-05: all-fours REVERTED (broke assets). Upright only + ear/tail/wing spring secondary motion.
 import * as THREE from './lib/three.module.js';
-import { nearestMaskPart, buildFeatures, applyTierGlow } from './parts.js';
+import { nearestMaskPart, buildFeatures, applyTierGlow } from './parts.js?v=12';
 import { buildItem, addHat } from './items3d.js'; // step 23
-import { AVATAR_PIPELINE_VERSION, SPECIES_PROFILES, SPECIES_GAIT, dressSpecies, speciesOwnsFace, mountAnchors, seatOnAnchors, applyPattern, applyAura, tickAura, materialFor } from './avatar_species.js?v=7';
+import { AVATAR_PIPELINE_VERSION, SPECIES_PROFILES, SPECIES_GAIT, dressSpecies, speciesOwnsFace, speciesOwnsWings, mountAnchors, seatOnAnchors, applyPattern, applyAura, tickAura, tickCollectibleIdle, coatMaterial } from './avatar_species.js?v=11';
 export { AVATAR_PIPELINE_VERSION };
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0.05 }, o));
 const S = (r, w = 32, h = 20) => new THREE.SphereGeometry(r, w, h);
@@ -164,6 +164,12 @@ function buildCapsule(spec) {
     const th = mesh(S(0.045, 16, 12), gm, -s * 0.07, 0.01, 0.05); th.scale.set(0.9, 1.3, 0.9); th.rotation.z = s * 0.5; mit.add(th); g.rotation.z = s * 0.35; return g; });
   const legs = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.15 * V.w, 0.22, 0); body.add(g); g.add(mesh(cap(0.06, 0.04), felt, 0, -0.03, 0)); if (F.shoes) g.add(sneaker(s, V, C)); else g.add(mesh(S(0.08), felt, 0, -0.1, 0.03)); return g; });
   if (F.necklace) { const nk = mat('#c9ced4', { metalness: 0.95, roughness: 0.25 }); for (let i = 0; i < 22; i++) { const th = -1.25 + i / 21 * 2.5, l = mesh(new THREE.TorusGeometry(0.02, 0.007, 8, 16), nk, Math.sin(th) * R * 0.92, cy - R * k * 0.45 - Math.cos(th * 0.9) * 0.07, Math.cos(th) * R * 0.86); l.rotation.y = th + (i % 2) * Math.PI / 2; body.add(l); } }
+  if (spec.coin || (F.held && F.held.kind === 'coin') || (F.necklace && /coin|xrp/.test(String(F.necklace.from || '')))) {
+    const coin = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.012, 20), mat('#d4b45a', { metalness: 0.9, roughness: 0.22 }), 0.02, cy - R * k * 0.42, R * 0.9);
+    coin.rotation.x = Math.PI / 2; body.add(coin);
+    const mark = mesh(new THREE.TorusGeometry(0.028, 0.006, 8, 16), mat('#f4e2a0', { metalness: 0.8, roughness: 0.25 }), 0.02, cy - R * k * 0.42, R * 0.91);
+    body.add(mark);
+  }
   const sway = spec.wearables ? addWearables(body, spec.wearables, R, cy, k) : [];
   let trail = null;
   if (spec.heldItems) spec.heldItems.forEach(h => { if (h.attach === 'desk') { trail = addTrailer(root, arms[h.hand === 'left' ? 0 : 1], h, spec.tier === 'Legendary'); return; } const piv = addHeld(arms[h.hand === 'left' ? 0 : 1], h, spec.tier === 'Legendary', body); if (piv) sway.push(piv); });
@@ -304,7 +310,7 @@ export function applyStyle(root, style) {
   root.userData.style = style || '3d_art'; return root;
 }
 
-/* Opt-in voxel Power Zerp experiment (Beans 2026-11-05): each opaque NFT pixel →
+/* Opt-in voxel armour collectible experiment (Beans 2026-11-05): each opaque NFT pixel →
    a small cube via InstancedMesh (~1 draw call). Background (corner colour) culled.
    Rides the armoured humanoid so limbs still walk. Never the default path —
    pass spec.voxel = { image|canvas|imageData, depth?, cell?, bgTol?, maxSide? }
@@ -446,8 +452,7 @@ function buildAvatarBase(spec) {
   if (spec.type === 'capsule' || spec.type === 'bean' || spec.type === 'generic' || spec._avatarType === 'capsule') return buildCapsule(spec);
   const P = T[spec.type] || T.human, col = spec.colours.body || '#9a9aa0', acc = spec.colours.accent;
   const dressed = speciesOwnsFace(spec.type);
-  const tuned = materialFor(spec.material, col);
-  const m = tuned || mat(col, P.armour ? { metalness: 0.55, roughness: 0.32, flatShading: true } : P.metal ? { metalness: 0.55, roughness: 0.28 } : P.bones ? { roughness: 0.7 } : { roughness: 0.78 });
+  const m = coatMaterial(spec, col);
   const dark = mat(shade(col, 0.45)), light = mat(new THREE.Color(col).lerp(new THREE.Color('#fff'), 0.45)), ink = mat('#15151a', { roughness: 0.3 });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.userData.spec = spec; root.userData.pipelineVersion = AVATAR_PIPELINE_VERSION;
   const [br, bl] = P.body, hipY = 0.42, torsoY = hipY + bl / 2 + br * 0.6;
@@ -475,7 +480,7 @@ function buildAvatarBase(spec) {
   else if (!dressed && P.eye === 'visor' && helmSoon) { /* helmet carries the visor — skip soft face visor */ }
   else if (!dressed && P.eye === 'frog') { [-1, 1].forEach(s => { const e = mesh(S(0.1), m, s * 0.16, hr * 0.62, 0.12); head.add(e); e.add(mesh(S(0.06), mat('#fff'), 0, 0.01, 0.06)); e.add(mesh(S(0.035), ink, 0, 0.01, 0.105)); }); }
   else if (!dressed) { const r = P.eye === 'big' ? 0.06 : 0.042; eyePair(S(r), ink, 0.04, 0.1, fz); eyePair(S(r * 0.35), mat('#fff', { emissive: '#fff', emissiveIntensity: 0.6 }), 0.06, 0.09, fz + r * 0.8); }
-  else if (dressed && P.eye !== 'frog' && P.eye !== 'alien' && P.eye !== 'socket' && P.eye !== 'visor' && P.eye !== 'stalk') { const r = P.eye === 'big' ? 0.055 : 0.04; eyePair(S(r), ink, 0.04, 0.1, fz); eyePair(S(r * 0.35), mat('#fff', { emissive: '#fff', emissiveIntensity: 0.55 }), 0.055, 0.09, fz + r * 0.75); }
+  else if (dressed) { /* v3.0 species dressers own layered eyes, brows, and mouths */ }
   // snout / beak / ears are applied by the species dresser after the limbs exist.
   if (!dressed && P.snout === 'beak') { const b = mesh(new THREE.ConeGeometry(0.06, 0.16, 20), mat('#f2a830'), 0, -0.04, fz + 0.06); b.rotation.x = Math.PI / 2; head.add(b); }
   else if (!dressed && P.snout) { const sn = mesh(S(P.snout), light, 0, -0.06, fz - 0.02); sn.scale.set(P.muzzle ? 1.35 : 1.15, P.muzzle ? 0.95 : 0.85, P.muzzle ? 1.25 : 1); head.add(sn); head.add(mesh(S(P.snout * 0.35), ink, 0, -0.03, fz + P.snout * 0.75));
@@ -547,7 +552,7 @@ function buildAvatarBase(spec) {
       boot.add(mesh(new THREE.BoxGeometry(0.18, 0.1, 0.26), trim, 0, 0.02, 0.02));
       boot.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.14), amDark, 0, 0.08, -0.02)); // ankle seal
     });
-    // Extra collar ring + chest trim lines from art (Power Zerp panel seams)
+    // Extra collar ring + chest trim lines from art (armour collectible panel seams)
     body.add(mesh(new THREE.TorusGeometry(br * 0.55, 0.025, 8, 24), mat('#141418', { metalness: 0.7, roughness: 0.25, flatShading: true }), 0, torsoY + bl * 0.38, br * 0.08));
     [-1, 1].forEach(s => body.add(mesh(new THREE.BoxGeometry(0.025, bl * 0.35, 0.04), amDark, s * br * 0.55, chestY, br * 0.55)));
     root.userData.armourPlates = 1;
@@ -565,14 +570,20 @@ function buildAvatarBase(spec) {
     // Skull hats use bone/grey — never the dark battle-helmet fallback (that made them look like black tophats).
     const hc = kind === 'skull_hat'
       ? (F.headwear.colour || (spec.colours && spec.colours.helmet) || '#c5c0b4')
+      : kind === 'wizard' ? (F.headwear.colour || '#5b3d8f')
       : ((spec.colours && spec.colours.helmet) || F.headwear.colour || (P.armour ? col : null) || acc || '#2b2b34');
     const isHelm = kind === 'helmet' || (P.armour && !String(kind).startsWith('hair') && kind !== 'skull_hat');
     const armyHelm = isHelm && !P.armour && (F.headwear.style === 'army' || /soldier|military|army|combat|camo/.test(String(F.headwear.from || '').toLowerCase()));
     const hm = mat(hc, kind === 'crown' ? { metalness: 0.9, roughness: 0.25, color: F.headwear.colour || '#e0b040' } : isHelm ? { metalness: 0.58, roughness: 0.3, flatShading: true } : { roughness: 0.85 });
     const hat = new THREE.Group(); hat.userData.stage = 2; hat.name = 'headwear'; hat.userData.kind = kind; hat.position.y = topY - 0.04; head.add(hat);
     if (spec.type === 'hare') hat.scale.setScalar(0.72);
-    if (kind === 'crown') { hat.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 32, 1, true), hm, 0, 0.04, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = mesh(new THREE.ConeGeometry(0.03, 0.08, 12), hm, Math.sin(a) * 0.15, 0.11, Math.cos(a) * 0.15); hat.add(c); } }
-    else if (kind === 'cap') { hat.add(mesh(new THREE.SphereGeometry(hr * 0.85, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hm)); const bill = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 32, 1, false, -Math.PI / 2, Math.PI), hm, 0, 0.01, 0.12); hat.add(bill); }
+    if (kind === 'crown') { hat.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 32, 1, true), hm, 0, 0.04, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = mesh(new THREE.ConeGeometry(0.03, 0.08, 12), hm, Math.sin(a) * 0.15, 0.11, Math.cos(a) * 0.15); hat.add(c); } hat.add(mesh(new THREE.SphereGeometry(0.025, 8, 6), mat('#d8383a', { emissive: '#d8383a', emissiveIntensity: 0.3 }), 0, 0.1, 0.15)); }
+    else if (kind === 'cap' || kind === 'snapback') { hat.add(mesh(new THREE.SphereGeometry(hr * 0.85, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hm)); const bill = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 32, 1, false, -Math.PI / 2, Math.PI), hm, 0, 0.01, 0.12); hat.add(bill); if (kind === 'snapback') hat.add(mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), mat('#f4f0e6'), 0, 0.04, -hr * 0.7)); }
+    else if (kind === 'beanie') { hat.add(mesh(new THREE.SphereGeometry(hr * 0.98, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hm, 0, 0.02, 0)); const brimB = mesh(new THREE.TorusGeometry(hr * 0.92, 0.028, 8, 24), mat(shade(hc, 0.75), { roughness: 0.9 }), 0, 0.02, 0); brimB.rotation.x = Math.PI / 2; hat.add(brimB); }
+    else if (kind === 'bucket') { hat.add(mesh(new THREE.CylinderGeometry(hr * 0.78, hr * 0.86, 0.12, 24), hm, 0, 0.08, 0)); hat.add(mesh(new THREE.CylinderGeometry(hr * 1.15, hr * 1.18, 0.025, 28), hm, 0, 0.02, 0)); }
+    else if (kind === 'wizard') { hat.add(mesh(new THREE.CylinderGeometry(hr * 1.05, hr * 1.12, 0.03, 28), hm, 0, 0.02, 0)); const cone = mesh(new THREE.ConeGeometry(hr * 0.72, hr * 1.35, 16), hm, 0, hr * 0.72, 0); cone.rotation.z = 0.08; hat.add(cone); const bandW = mesh(new THREE.TorusGeometry(hr * 0.55, 0.018, 8, 20), mat('#e0b040', { metalness: 0.7, roughness: 0.3 }), 0, 0.12, 0); bandW.rotation.x = Math.PI / 2; hat.add(bandW); }
+    else if (kind === 'cowboy') { hat.add(mesh(new THREE.CylinderGeometry(hr * 1.35, hr * 1.4, 0.025, 28), hm, 0, 0.02, 0)); hat.add(mesh(new THREE.CylinderGeometry(hr * 0.62, hr * 0.7, 0.16, 20), hm, 0, 0.1, 0)); const bandC = mesh(new THREE.TorusGeometry(hr * 0.66, 0.016, 8, 20), mat('#3a2a18'), 0, 0.05, 0); bandC.rotation.x = Math.PI / 2; hat.add(bandC); }
+    else if (kind === 'tophat') { hat.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.025, 36), hm)); hat.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.22, 28), hm, 0, 0.12, 0)); hat.add(mesh(new THREE.CylinderGeometry(0.162, 0.162, 0.035, 28), mat(acc || '#c0303a'), 0, 0.04, 0)); }
     else if (String(kind).startsWith('hair_') || kind === 'hair') {
       // Hair styles from art — never a hat
       const hairCol = F.headwear.colour || acc || '#2a1a14';
@@ -656,7 +667,7 @@ function buildAvatarBase(spec) {
       brim.userData.helmet = 1; hat.add(brim);
       // Chin strap nubs
       [-1, 1].forEach(s => hat.add(mesh(new THREE.BoxGeometry(0.03, 0.08, 0.03), hmDark, s * hr * 0.85, -hr * 0.15, hr * 0.2)));
-      // Side X mark (Little Ledger etc.)
+      // Side X mark (sample human etc.)
       hat.add(mesh(new THREE.BoxGeometry(0.06, 0.02, 0.02), mat('#f2f2ee'), hr * 0.7, hr * 0.25, hr * 0.55));
       hat.add(mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02), mat('#f2f2ee'), hr * 0.7, hr * 0.25, hr * 0.55));
       hat.userData.helmet = 1;
@@ -681,7 +692,7 @@ function buildAvatarBase(spec) {
       const vis = mesh(new THREE.BoxGeometry(Math.max(0.36, hr * 1.55), Math.max(0.11, hr * 0.42), 0.08), visMat, 0, hr * 0.08, hr * 0.88);
       hat.add(vis);
       for (let i = -2; i <= 2; i++) hat.add(mesh(new THREE.BoxGeometry(0.016, hr * 0.28, 0.025), crest, i * 0.048, hr * 0.08, hr * 0.94));
-      // Twin crest horns (Champion / Power Zerp silhouette)
+      // Twin crest horns (Champion / armour collectible silhouette)
       [-1, 1].forEach(s => {
         const horn = mesh(new THREE.ConeGeometry(0.048, 0.34, 6), crest, s * hr * 0.42, hr * 1.05, -0.02);
         horn.rotation.z = s * 0.28; horn.rotation.x = -0.22; hat.add(horn);
@@ -697,6 +708,9 @@ function buildAvatarBase(spec) {
 
     }
     else if (kind === 'hat') { hat.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 40), hm)); hat.add(mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.2, 32), hm, 0, 0.11, 0)); hat.add(mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.04, 32), mat(acc || '#c0303a'), 0, 0.04, 0)); }
+    else if (kind === 'horns' || kind === 'devil' || kind === 'dragon_horns') {
+      [-1, 1].forEach(s => { const h = mesh(new THREE.ConeGeometry(0.035, kind === 'dragon_horns' ? 0.22 : 0.16, 7), mat(hc || '#e8d7b0'), s * hr * 0.42, hr * 0.7, -0.02); h.rotation.z = -s * 0.35; h.rotation.x = -0.4; hat.add(h); });
+    }
     // unknown kinds: skip mesh (do not invent a tophat)
   }
   // Clothing LAYER system (shirt/vest/jacket/overalls/camo/suit) — NEVER armour plates.
@@ -710,7 +724,7 @@ function buildAvatarBase(spec) {
     const addC = (geo, material, x, y, z) => { const o = mesh(geo, material, x, y, z); o.userData.clothes = ck; clothG.add(o); return o; };
     // Under-shirt layer (vest/jacket always get collar + torso panel)
     const under = F.clothes.under;
-    if (under || ck === 'shirt' || ck === 'striped' || ck === 'overalls') {
+    if ((under && ck !== 'jacket' && ck !== 'hoodie') || ck === 'shirt' || ck === 'striped' || ck === 'overalls') {
       const uc = (under && under.colour) || (ck === 'shirt' || ck === 'striped' || ck === 'overalls' ? cc : '#7a1f2a');
       const um = mat(uc, { roughness: 0.78 });
       addC(new THREE.BoxGeometry(br * 1.65, bl * 0.7, 0.1), um, 0, torsoY, fzC);
@@ -731,11 +745,18 @@ function buildAvatarBase(spec) {
       [-1, 1].forEach(s => addC(new THREE.BoxGeometry(0.06, bl * 0.52, 0.08), cmDark, s * br * 0.42, torsoY - 0.02, fzC + 0.12));
       for (let i = 0; i < 3; i++) addC(new THREE.SphereGeometry(0.025, 8, 6), mat('#e0b040', { metalness: 0.5, roughness: 0.4 }), 0, torsoY + 0.12 - i * 0.11, fzC + 0.14);
       layers.push('vest');
-    } else if (ck === 'jacket' || ck === 'suit' || ck === 'cape') {
+    } else if (ck === 'jacket' || ck === 'suit' || ck === 'cape' || ck === 'hoodie') {
       const cm = mat(cc || '#4a5538', { roughness: 0.75 });
-      addC(new THREE.BoxGeometry(br * 1.85, bl * 0.72, 0.14), cm, 0, torsoY, fzC + 0.04);
-      arms.forEach((a) => { a.add(mesh(new THREE.BoxGeometry(0.16, armLen * 0.6, 0.14), cm, 0, -armLen * 0.25, 0.02)); });
-      layers.push(ck === 'cape' ? 'cape' : 'jacket');
+      const shell = addC(cap(br * 1.08, bl * 0.42), cm, 0, torsoY, 0.01);
+      shell.scale.set(1.02, 1, 0.92);
+      addC(new THREE.TorusGeometry(br * 0.72, 0.035, 8, 20), mat(shade(cc || '#4a5538', 1.15), { roughness: 0.7 }), 0, torsoY + bl * 0.28, 0.02).rotation.x = Math.PI / 2;
+      arms.forEach((a) => { a.add(mesh(cap(0.07, armLen * 0.42), cm, 0, -armLen * 0.28, 0.01)); });
+      if (ck === 'hoodie') {
+        const hood = mesh(new THREE.SphereGeometry(hr * 1.05, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), cm, 0, hr * 0.15, -0.04);
+        head.add(hood);
+        addC(new THREE.BoxGeometry(0.04, 0.16, 0.03), mat(shade(cc, 0.7)), 0, torsoY + 0.02, fzC + 0.12);
+      }
+      layers.push(ck === 'cape' ? 'cape' : ck === 'hoodie' ? 'hoodie' : 'jacket');
     } else if (ck === 'overalls') {
       const oc = cc || '#3a6fd8';
       const om = mat(oc, { roughness: 0.8 });
@@ -769,15 +790,24 @@ function buildAvatarBase(spec) {
     const mc = F.mask.colour || '#d8383a';
     head.add(mesh(new THREE.BoxGeometry(hr * 2.05, hr * 0.5, 0.07), mat(mc, { roughness: 0.5 }), 0, 0.04, fz + 0.02));
   }
-  if (F.neckwear) { const sm = mat(F.neckwear.colour || acc || '#8a4fd8', { roughness: 0.85 }), ny = P.head ? torsoY + bl * 0.45 : torsoY - 0.05;
-    const ring = mesh(new THREE.TorusGeometry(P.head ? br * 0.85 : br * 0.95, 0.06, 14, 36), sm, 0, ny, 0); ring.rotation.x = Math.PI / 2; body.add(ring);
-    const tailS = mesh(new THREE.CapsuleGeometry(0.045, 0.2, 6, 12), sm, br * 0.4, ny - 0.13, br * 0.6); tailS.rotation.z = 0.3; body.add(tailS); root.userData.scarfTail = tailS; }
+  if (F.neckwear) { const sm = mat(F.neckwear.colour || acc || '#8a4fd8', { roughness: F.neckwear.kind === 'chain' || F.neckwear.kind === 'necklace' ? 0.28 : 0.85, metalness: F.neckwear.kind === 'chain' || F.neckwear.kind === 'necklace' ? 0.85 : 0.04 }), ny = P.head ? torsoY + bl * 0.45 : torsoY - 0.05;
+    if (F.neckwear.kind === 'chain' || F.neckwear.kind === 'necklace') {
+      for (let i = 0; i < 16; i++) { const th = -1.15 + i / 15 * 2.3; const l = mesh(new THREE.TorusGeometry(0.018, 0.006, 8, 12), sm, Math.sin(th) * br * 0.9, ny - Math.cos(th * 0.85) * 0.05, Math.cos(th) * br * 0.82); l.rotation.y = th; body.add(l); }
+      body.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 16), sm, 0, ny - 0.1, br * 0.78));
+    } else {
+      const ring = mesh(new THREE.TorusGeometry(P.head ? br * 0.85 : br * 0.95, 0.06, 14, 36), sm, 0, ny, 0); ring.rotation.x = Math.PI / 2; body.add(ring);
+      const tailS = mesh(new THREE.CapsuleGeometry(0.045, 0.2, 6, 12), sm, br * 0.4, ny - 0.13, br * 0.6); tailS.rotation.z = 0.3; body.add(tailS); root.userData.scarfTail = tailS;
+    } }
   if (F.eyewear) {
     const g = new THREE.Group(); g.name = 'eyewear'; g.position.set(0, P.head ? 0.05 : 0.04, fz + 0.03); head.add(g);
     const lensHex = F.eyewear.colour || '#101014';
     const frame = mat(shade(lensHex, 0.45), { metalness: 0.55, roughness: 0.25 });
     const lens = mat(lensHex, { metalness: 0.35, roughness: 0.35, transparent: true, opacity: 0.85 });
-    [-1, 1].forEach(s => {
+    const visorKind = /visor|laser/.test(String(F.eyewear.kind || F.eyewear.from || ''));
+    if (visorKind) {
+      const vis = mesh(new THREE.BoxGeometry(0.28, 0.07, 0.04), mat(lensHex === '#101014' ? '#5ff8ff' : lensHex, { emissive: '#3ad0e0', emissiveIntensity: 0.55, metalness: 0.4, roughness: 0.18 }), 0, 0, 0.01);
+      vis.userData.eyewear = 1; g.add(vis);
+    } else [-1, 1].forEach(s => {
       const l = mesh(new THREE.BoxGeometry(0.12, 0.1, 0.03), lens, s * 0.1, 0, 0); l.userData.eyewear = 1; g.add(l);
       g.add(mesh(new THREE.BoxGeometry(0.13, 0.11, 0.015), frame, s * 0.1, 0, -0.01));
     });
@@ -789,14 +819,15 @@ function buildAvatarBase(spec) {
   if (F.mask && !P.bones && F.mask.kind !== 'eyemask') { const mk = mesh(S(0.2, 32, 16), mat(F.mask.colour || '#3fae5a', { roughness: 0.4 }), 0, -0.1, fz - 0.06); mk.scale.set(1.25, 0.6, 0.6); mk.userData.stage = 2; head.add(mk); // strapped sports mask
     const st = mesh(new THREE.TorusGeometry(P.head ? hr : 0.33, 0.014, 6, 40), mat('#1d2a20'), 0, -0.1, 0); st.rotation.x = Math.PI / 2; head.add(st);
     if (spec.type === 'bean') head.add(mesh(S(0.03), mat('#f4f4ee'), 0, -0.07, fz + 0.06)); } // white seedling dot
-  let wings = null; if (F.wings || P.smallWings) { wings = [-1, 1].map(s => { const g = new THREE.Group(); g.name = 'ability-wings'; g.userData.abilityPart = 'wings'; g.position.set(s * br * 0.6, torsoY + 0.1, -br * 0.7); body.add(g);
+  let wings = null; if (speciesOwnsWings(spec.type)) { wings = []; body.traverse(o => { if (o.name === 'ability-wings') wings.push(o); }); if (!wings.length) wings = null; }
+  else if (F.wings || P.smallWings) { wings = [-1, 1].map(s => { const g = new THREE.Group(); g.name = 'ability-wings'; g.userData.abilityPart = 'wings'; g.position.set(s * br * 0.6, torsoY + 0.1, -br * 0.7); body.add(g);
       const big = !!F.wings, w = mesh(S(big ? 0.28 : 0.14, 24, 16), mat(F.wings && F.wings.colour || (big ? '#f4f4f8' : col), { roughness: 0.6, side: THREE.DoubleSide }), s * (big ? 0.26 : 0.1), big ? 0.1 : -0.05, 0);
-      w.scale.set(1, big ? 0.55 : 1.2, 0.12); w.rotation.z = s * 0.4; if (spec.type === 'dragon') w.material = mat(col, { roughness: 0.55 }); g.add(w); return g; }); }
+      w.scale.set(1, big ? 0.55 : 1.2, 0.12); w.rotation.z = s * 0.4; g.add(w); return g; }); }
   { const V3 = (x, y, z) => new THREE.Vector3(x, y, z), hs = hr / 0.18; // step 13f: attach points for the generic trait builder
     root.userData.anchors = { head: { obj: head, pos: V3(0, hr * 0.82, 0), s: hs }, face: { obj: head, pos: V3(0, 0.02, hr * 0.98), s: hr / 0.2 }, neck: { obj: body, pos: V3(0, head.position.y - hr * 0.85, 0), s: Math.max(0.6, br / 0.21) },
       chest: { obj: body, pos: V3(0, torsoY, br * 0.97), s: 1 }, back: { obj: body, pos: V3(0, torsoY + 0.05, -br * 1.02), s: 1.1 }, tail: { obj: body, pos: V3(0, hipY + 0.05, -br * 0.95), s: 1 }, waist: { obj: body, pos: V3(0, hipY + 0.08, 0), r: br * 1.02 },
       wrists: arms.map(g => ({ obj: g, pos: V3(0, -armLen * 0.82, 0), s: 0.85 })), hands: arms.map(g => ({ obj: g, pos: V3(0, -armLen - 0.03, 0.02), s: 0.9 })), ankles: legs.map(g => ({ obj: g, pos: V3(0, -(hipY - 0.12) + 0.03, 0), s: 1 })) };
-    const hk = F.headwear && ({ crown: 'crown', cap: 'cap', hat: 'tophat', helmet: 'helmet', skull_hat: 'skull_hat', hair_spiky: 'hair', hair_afro: 'hair', hair_mohawk: 'hair', hair_long: 'hair', hair_buns: 'hair', hair_tufts: 'hair', eyemask: 'mask', headband: 'headband', bandana: 'bandana', headwrap: 'headwrap', ears: 'ears', halo: 'halo', goggles: 'eyewear' }[F.headwear.kind] || F.headwear.kind);
+    const hk = F.headwear && ({ crown: 'crown', cap: 'cap', snapback: 'cap', hat: 'tophat', tophat: 'tophat', beanie: 'hat', bucket: 'hat', wizard: 'hat', cowboy: 'hat', helmet: 'helmet', skull_hat: 'skull_hat', hair_spiky: 'hair', hair_afro: 'hair', hair_mohawk: 'hair', hair_long: 'hair', hair_buns: 'hair', hair_tufts: 'hair', eyemask: 'mask', headband: 'headband', bandana: 'bandana', headwrap: 'headwrap', ears: 'ears', halo: 'halo', goggles: 'eyewear', horns: 'horns' }[F.headwear.kind] || F.headwear.kind);
     root.userData.native = [...(hk ? [hk] : []), ...(F.neckwear ? ['scarf'] : []), ...(F.eyewear ? ['eyewear'] : []), ...(F.mask && !P.bones ? ['mask'] : []), ...(F.wings ? ['wings'] : []), ...(P.tail ? ['tail'] : [])];
     mountAnchors(root, { head, body, arms, hr, br, fz, type: spec.type });
     seatOnAnchors(root);
@@ -845,6 +876,7 @@ function buildAvatarBase(spec) {
     // pounce: hold jump briefly while grounded+moving = crouch then spring (animals only)
     const animal = /^(cat|dog|tiger|bear|ape|bird|hare|dragon|frog)$/.test(spec.type);
     tickAura(root, t);
+    tickCollectibleIdle(root, t);
     if (animal && ctl && ctl.grounded && B.jump > 0.4 && mv > 0.15) pounceT = Math.min(0.22, pounceT + dt);
     else pounceT = Math.max(0, pounceT - dt * 2);
     if (pounceT > 0.02) {

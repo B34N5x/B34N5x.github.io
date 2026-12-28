@@ -3,14 +3,14 @@
   "zone": "Australia/Sydney",
   "branch": "preview-sec",
   "title": "NFT picker thumbs: cafe names + ipfs.xrp.cafe images",
-  "summary": "Blank/broken Power Zerp (and other) picker thumbs fixed. Cafe API for item_name; prefer original_media_url / IPFS via ipfs.xrp.cafe over CF-blocked cdn.xrp.cafe; lazyImg onerror → alt gateway → PLACEHOLDER.",
+  "summary": "Blank/broken armour collectible (and other) picker thumbs fixed. Cafe API for item_name; prefer original_media_url / IPFS via ipfs.xrp.cafe over CF-blocked cdn.xrp.cafe; lazyImg onerror → alt gateway → PLACEHOLDER.",
   "root_cause": "resolveHeld only used pinata/ipfs.io/dweb (timeout/403); no onerror on picker imgs → broken icon when gateway URL failed",
   "before_after": {
     "address": "rNU9njtuQ1eMmHyczvbhKSTuNkwuWAZqMS",
     "inventory": 13,
-    "placeholders_before": "5-8 blank/broken (Power Zerps + some IPFS)",
+    "placeholders_before": "5-8 blank/broken (armour collectibles + some IPFS)",
     "placeholders_after": 0,
-    "power_zerp_thumbs_after": [
+    "armour_hero_thumbs_after": [
       "#7415",
       "#309",
       "#9986",

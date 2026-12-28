@@ -67,8 +67,8 @@
     {
      "name": "SAMPLE Honey Cap Bear",
      "src": "assets/mock/tiger01.png",
-     "meta": "assets/mock/sample_fuzzy_style.json",
-     "seed": "sample-fuzzy-style"
+     "meta": "assets/mock/sample_bear_style.json",
+     "seed": "sample-bear-style"
     },
     {
      "name": "SAMPLE Laser Ape",
@@ -79,8 +79,8 @@
     {
      "name": "SAMPLE Alien Shades",
      "src": "assets/mock/robot01.png",
-     "meta": "assets/mock/sample_punk_style.json",
-     "seed": "sample-punk-style"
+     "meta": "assets/mock/sample_alien_style.json",
+     "seed": "sample-alien-style"
     },
     {
      "name": "SAMPLE Wing Penguin",
@@ -91,8 +91,8 @@
     {
      "name": "SAMPLE Katana Human",
      "src": "assets/mock/robot01.png",
-     "meta": "assets/mock/sample_azuki_style.json",
-     "seed": "sample-azuki-style"
+     "meta": "assets/mock/sample_human_style.json",
+     "seed": "sample-human-style"
     },
     {
      "name": "SAMPLE Mech Blaster",

@@ -24,9 +24,9 @@
     "note": "SwiftShader frame times are not device production numbers; avatar mesh count is the meaningful compare."
   },
   "shots": [
-    "shots/preview/compare/side-by-side-power-zerp-5005.png",
-    "shots/preview/compare/armour-before-after-power-zerp.png",
-    "shots/preview/compare/builder-power-zerp-5005-1366.png",
+    "shots/preview/compare/side-by-side-armour-hero-5005.png",
+    "shots/preview/compare/armour-before-after-armour-hero.png",
+    "shots/preview/compare/builder-armour-hero-5005-1366.png",
     "shots/preview/compare/test-grid.png"
   ],
   "voxel": "opt-in unchanged; default unused",

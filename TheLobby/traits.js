@@ -4,7 +4,7 @@ import { nearestAccessory, detectFromMeta } from './parts.js';
 // -> { type, features, colours, tier, florist, fallback?, matched }. Keyword map: traits_map.json.
 // Robust: never throws; abstract / image-only / no-trait -> playable generic capsule (palette tint).
 let MAP = null;
-export async function loadTraitMap(url = 'traits_map.json?v=3') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
+export async function loadTraitMap(url = 'traits_map.json?v=4') { if (!MAP) MAP = await (await fetch(url)).json(); return MAP; }
 export function setTraitMap(m) { MAP = m; }
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -227,15 +227,22 @@ export function readTraits(meta, map = MAP) {
         else if (/eye\s*mask|domino|hero mask/.test(raw)) kind = 'eyemask';
         else if (/helmet|soldier|military|combat|army lid/.test(raw)) kind = 'helmet';
         else if (/crown|tiara|laurel/.test(raw)) kind = 'crown';
-        else if (/cap|snapback|baseball/.test(raw)) kind = 'cap';
-        else if (/hat|fedora|beanie|bowler|cowboy|sombrero|wizard/.test(raw)) kind = 'hat';
+        else if (/devil horn|demon horn|dragon horn/.test(raw)) kind = 'horns';
+        else if (/beanie|knit cap|woolly/.test(raw)) kind = 'beanie';
+        else if (/wizard|witch/.test(raw)) kind = 'wizard';
+        else if (/cowboy|sombrero|stetson/.test(raw)) kind = 'cowboy';
+        else if (/bucket/.test(raw)) kind = 'bucket';
+        else if (/top\s*hat|tophat|topper/.test(raw)) kind = 'tophat';
+        else if (/snapback/.test(raw)) kind = 'snapback';
+        else if (/cap|baseball/.test(raw)) kind = 'cap';
+        else if (/hat|fedora|bowler/.test(raw)) kind = 'hat';
         // If still unknown (e.g. "None" already filtered), skip — do not invent a hat.
         if (kind) {
           out.features.headwear = { kind, colour: findColour(a.v, map), from: a.raw && a.raw.value };
           out.matched.push('headwear:' + kind);
         }
       }
-      if (a.cat === 'weapon' && !out.features.weapon && a.v.length) {
+      if (a.cat === 'weapon' && !out.features.weapon && a.v.length && !fuzzyHit(a.v, ['coin', 'xrp', 'token'])) {
         out.features.weapon = { kind: 'blade', colour: findColour(a.v, map), from: a.raw && a.raw.value };
         out.matched.push('weapon:blade');
       }
@@ -357,6 +364,25 @@ export function readTraits(meta, map = MAP) {
           out.features.eyes = { kind: 'clown', colour: (map.colours && map.colours.red) || '#d8383a', from: a.raw && a.raw.value };
           out.matched.push('eyes:clown');
         }
+        if (/eyes?/.test(tt) && /\bx\b|x eyes|dead|ko/.test(raw) && !out.features.eyes) {
+          out.features.eyes = { kind: 'x', colour: '#1a1410', from: a.raw && a.raw.value };
+          out.features.xMarks = out.features.xMarks || { kind: 'x', colour: '#4a2e22', from: a.raw && a.raw.value };
+          out.matched.push('eyes:x');
+        }
+        if (/eyes?/.test(tt) && /visor/.test(raw) && !out.features.eyewear) {
+          out.features.eyewear = { kind: 'visor', colour: findColour(a.v, map), from: a.raw && a.raw.value };
+          out.matched.push('eyewear:visor');
+        }
+        if (/hand|glove/.test(tt) && /blue/.test(raw)) {
+          out.colours.gloves = (map.colours && map.colours.blue) || '#8fb6c8';
+          out.features.gloves = { kind: 'mitten', colour: out.colours.gloves, from: a.raw && a.raw.value };
+          out.matched.push('gloves:blue');
+        }
+        if (/held|item|coin/.test(tt) && /coin|xrp/.test(raw)) {
+          out.features.held = { kind: 'coin', colour: '#d4b45a', from: a.raw && a.raw.value };
+          out.coin = true;
+          out.matched.push('held:coin');
+        }
         if ((/body|clothes|outfit|pattern|fur|skin/.test(tt) || fuzzyHit(a.t, ['body', 'fur', 'pattern'])) && /polka|spot/.test(raw)) {
           out.features.pattern = { kind: /polka/.test(raw) ? 'polka' : 'spots', colour: findColour(a.v, map) || (map.colours && map.colours.blue) || '#3a6fd8', ground: (map.colours && map.colours.yellow) || '#f2c53d', from: a.raw && a.raw.value };
           out.matched.push('pattern:' + out.features.pattern.kind);
@@ -377,7 +403,7 @@ export function readTraits(meta, map = MAP) {
     }
 
 
-    // Space-armour / ranger humanoid (Power Zerp etc.): ONLY when traits/art actually show armour.
+    // Space-armour / ranger humanoid (armour collectible etc.): ONLY when traits/art actually show armour.
     // Never a default/fallback. Vest/jacket/shirt/camo/suit are NOT armour.
     // Triggers: name/desc ranger/zerp cues, OR literal Helmet + Body Armor trait pair.
     {
@@ -427,6 +453,24 @@ export function readTraits(meta, map = MAP) {
         // pink spikes etc. already in headwear; keep them for buildItem adornments
         out.matched = [...new Set([...(out.matched || []), 'type:object', 'item:cup'])];
       }
+    }
+
+    // Signature B34N5 bean: sunglasses, stitched X eyes, blue hands, and a coin when the collectible is the house bean.
+    {
+      const beanHit = out.type === 'capsule' && (fuzzyHit(textW, ['b34n5', 'bean']) || /b34n5/.test(String(meta && meta.name || '').toLowerCase()));
+      if (beanHit) {
+        if (!out.features.eyewear) { out.features.eyewear = { kind: 'sunglasses', colour: '#0a0b0c', from: 'b34n5-bean' }; out.matched.push('eyewear:sunglasses'); }
+        if (!out.features.xMarks) { out.features.xMarks = { kind: 'x', colour: '#4a2e22', from: 'b34n5-bean' }; out.matched.push('markings:x'); }
+        out.features.gloves = out.features.gloves || { kind: 'mitten', colour: '#8fb6c8', from: 'b34n5-bean' };
+        out.colours.gloves = out.colours.gloves || '#8fb6c8';
+        out.coin = true;
+        if (!out.colours.body) out.colours.body = (map.defaults && map.defaults.bean) || '#b07a4a';
+      }
+    }
+
+    if (out.features.horns && !out.features.headwear) {
+      out.features.headwear = { kind: 'horns', colour: out.features.horns.colour, from: out.features.horns.from };
+      out.matched.push('headwear:horns');
     }
 
     // Abstract / palette-only / image-only handling

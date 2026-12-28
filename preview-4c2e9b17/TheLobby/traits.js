@@ -339,7 +339,7 @@ export function readTraits(meta, map = MAP) {
     }
 
 
-    // Space-armour / ranger humanoid (Power Zerp etc.): ONLY when traits/art actually show armour.
+    // Space-armour / ranger humanoid (armour collectible etc.): ONLY when traits/art actually show armour.
     // Never a default/fallback. Vest/jacket/shirt/camo/suit are NOT armour.
     // Triggers: name/desc ranger/zerp cues, OR literal Helmet + Body Armor trait pair.
     {

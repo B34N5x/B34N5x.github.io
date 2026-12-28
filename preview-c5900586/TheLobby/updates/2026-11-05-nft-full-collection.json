@@ -2,13 +2,13 @@
   "date": "2026-11-05",
   "zone": "Australia/Sydney",
   "branch": "preview-sec",
-  "title": "Full NFT collection picker (Power Zerps listed) + E next to Jump",
+  "title": "Full NFT collection picker (armour collectibles listed) + E next to Jump",
   "summary": "account_nfts marker pagination; resolveHeld keeps no-URI/no-image (placeholder); Xaman path loads full held; picker N>2 selectable. E/Interact always next to Jump on #tpad desktop+phone.",
   "root_cause": "Xaman done() skipped resolveHeld; matches() empty B34N5 items; URI+slice(24)+drop-no-image; lookup 6s cap mid-pagination",
   "before_after": {
     "picker_cap_before": 2,
     "picker_mock_after": 28,
-    "power_zerp_placeholders_kept": true
+    "armour_hero_placeholders_kept": true
   },
   "cache": {
     "main": "v102",

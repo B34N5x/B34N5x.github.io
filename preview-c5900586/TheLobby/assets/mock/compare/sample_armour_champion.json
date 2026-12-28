@@ -1,13 +1,13 @@
 {
   "schema": "ipfs://QmNpi8rcXEkohca8iXu7zysKKSJYqCvBJn3xJwga8jXqWU",
   "nftType": "art.v0",
-  "external_url": "https://www.powerzerps.com",
-  "name": "Power Zerp #5005",
-  "description": "Power Zerp #5005 is part of Power Zerps Collection, created by Ekiserrepe (Ekiserrepe.com).",
-  "image": "shots/preview/compare/real-power-zerp-5005.png",
+  "external_url": "https://www.example.invalid",
+  "name": "armour collectible #5005",
+  "description": "armour collectible #5005 is part of armour collectibles Collection, created by sample creator (example.invalid).",
+  "image": "shots/preview/compare/real-armour-hero-5005.png",
   "collection": {
-    "name": "Power Zerps",
-    "family": "Power Zerps"
+    "name": "armour collectibles",
+    "family": "armour collectibles"
   },
   "attributes": [
     {

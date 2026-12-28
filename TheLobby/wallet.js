@@ -2,7 +2,7 @@
 // Step 14: read-only NFT look-up (button "Load my NFTs"; Xaman sign-in path only runs if a sign-in server exists) (Testnet). Address lives in a JS variable ONLY (no localStorage/sessionStorage/IndexedDB/cookies).
 // Address lookup: read-only account_nfts on Testnet + Mainnet (xrplcluster, fallback s1.ripple) in parallel; memory only, no signing, no tx.
 // Never signs anything except the server-created SignIn payload. No seeds, no keys, no funds.
-import { applyCollectionAvatar } from './main.js?v=119'; // same URL as index.html so it's one module instance
+import { applyCollectionAvatar } from './main.js?v=123'; // same URL as index.html so it's one module instance
 const WS = 'wss://s.altnet.rippletest.net:51233', MAINNET = ['wss://xrplcluster.com', 'wss://s1.ripple.com'];
 const DEMO_ADDR = 'rDEMOxTestnetB34N5notReal000000'; // fake, display only
 let address = null; // memory only; gone on reload
@@ -55,7 +55,7 @@ async function getJson(u) { const tries = cidOf(u) ? IPFS.map((_, k) => GW(u, k)
   for (const t of tries) { try { const r = await cap((async () => { const x = await fetch(t); if (!x.ok) throw 0; return x.json(); })(), 2500); if (r && typeof r === 'object' && !Array.isArray(r)) return r; } catch { /* next gateway */ } } return null; }
 // Placeholder thumb for NFTs with no image / no URI — still pickable (traits optional).
 const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#1a1430"/><text x="64" y="70" text-anchor="middle" fill="#9ad" font-size="14" font-family="system-ui">NFT</text></svg>');
-// xrp.cafe NFT API: CORS *, CDN thumbs when public IPFS gateways time out / 403 (Power Zerps etc).
+// xrp.cafe NFT API: CORS *, CDN thumbs when public IPFS gateways time out / 403 (armour collectibles etc).
 async function cafeNft(id) {
   if (!id) return null;
   try {
@@ -96,7 +96,7 @@ async function resolveHeld(held) {
       src = /^https:\/\//.test(u) ? u : GW(raw);
     }
     if (src === PLACEHOLDER) {
-      // 2) IPFS/https meta → image via GW (ipfs.xrp.cafe first — Power Zerp PNGs live here)
+      // 2) IPFS/https meta → image via GW (ipfs.xrp.cafe first — armour collectible PNGs live here)
       const m = await getJson(raw);
       if (m && m.name && nm === base.name) nm = String(m.name).slice(0, 40);
       const img = m && (m.image || m.image_url || m.animation_url);

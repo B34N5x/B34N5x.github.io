@@ -1,5 +1,5 @@
 {
-  "about": "Trait Builder v2.0 keyword map. Species matching scores the longest keyword across trait values, trait names, NFT name, description, and collection. Fuzzy whole-word + light stem. Never stores wallet data.",
+  "about": "Trait Builder v3.0 keyword map. Species matching scores the longest keyword across trait values, trait names, NFT name, description, and collection. Fuzzy whole-word + light stem. Never stores wallet data.",
   "types": {
     "capsule": [
       "bean",
@@ -54,7 +54,6 @@
       "panda",
       "grizzly",
       "teddy",
-      "fuzzybear",
       "bears",
       "pandas",
       "polar"
@@ -64,7 +63,6 @@
       "puppy",
       "pup",
       "shiba",
-      "doge",
       "wolf",
       "fox",
       "dogs",
@@ -81,8 +79,6 @@
       "chimp",
       "orangutan",
       "apes",
-      "mutant ape",
-      "mutant apes",
       "monkeys",
       "gorillas",
       "chimpanzee",
@@ -106,7 +102,6 @@
     "frog": [
       "frog",
       "toad",
-      "pepe",
       "frogs",
       "toads",
       "amphibian",
@@ -131,7 +126,6 @@
       "man",
       "woman",
       "person",
-      "punk",
       "boy",
       "girl",
       "male",
@@ -198,35 +192,58 @@
   },
   "features": {
     "headwear": {
+      "beanie": [
+        "beanie",
+        "knit cap",
+        "woolly hat",
+        "knit",
+        "knitted"
+      ],
+      "wizard": [
+        "wizard hat",
+        "witch hat",
+        "wizard",
+        "witch"
+      ],
+      "cowboy": [
+        "cowboy",
+        "cowboy hat",
+        "sombrero",
+        "stetson"
+      ],
+      "bucket": [
+        "bucket hat",
+        "bucket"
+      ],
+      "tophat": [
+        "top hat",
+        "tophat",
+        "topper"
+      ],
       "hat": [
         "hat",
         "fedora",
-        "beanie",
-        "tophat",
-        "top hat",
         "bowler",
-        "cowboy",
         "party hat",
-        "bucket hat",
-        "sombrero",
-        "wizard hat",
-        "knit",
-        "knitted",
-        "wizard",
-        "witch hat",
         "chef hat",
         "sun hat",
-        "straw hat",
-        "topper"
+        "straw hat"
+      ],
+      "snapback": [
+        "snapback"
       ],
       "cap": [
         "cap",
-        "snapback",
         "baseball",
         "backwards hat",
         "flat cap",
         "trucker",
         "dad hat"
+      ],
+      "horns": [
+        "devil horns",
+        "demon horns",
+        "dragon horns"
       ],
       "crown": [
         "crown",
@@ -374,6 +391,8 @@
         "wayfarer",
         "aviator",
         "visor",
+        "laser visor",
+        "cyber visor",
         "nerd glasses",
         "3d glasses",
         "vr",
@@ -519,6 +538,7 @@
         "jacket",
         "coat",
         "hoodie",
+        "hoody",
         "bomber",
         "blazer",
         "tongue suit"

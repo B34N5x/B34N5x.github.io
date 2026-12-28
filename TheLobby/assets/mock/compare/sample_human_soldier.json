@@ -1,0 +1,27 @@
+{
+  "name": "SAMPLE Soldier Human",
+  "description": "Original B34N5 mock metadata for trait mapping. Not a real NFT.",
+  "collection": "Sample mock-up",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "Human"
+    },
+    {
+      "trait_type": "Head",
+      "value": "Soldier"
+    },
+    {
+      "trait_type": "Glasses",
+      "value": "Retro Glasses"
+    },
+    {
+      "trait_type": "Body",
+      "value": "Overalls"
+    },
+    {
+      "trait_type": "Color",
+      "value": "Yellow"
+    }
+  ]
+}
