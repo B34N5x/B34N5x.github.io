@@ -37,8 +37,11 @@ import { installLobbyLife } from './npclife.js?v=3';
 import { buildAmbientWaves, tickAmbient, motionScale } from './motion.js?v=2';
 import { installLoader, installVignette, installSfx, setSfxEnabled, tickFeel, polishJoystick } from './unityfeel.js?v=3';
 import { createLook } from './look.js?v=1';
+import { detectQuality, loadLobbyHdri, applyIndoorAtmosphere, installLobby2Composer, bindQualityToggle } from './lobby2look.js?v=3';
+import { buildLobby2World, stripOutdoorColliders, hideLegacyWorld } from './lobby2world.js?v=3';
 import { pollGamepad, edge as padEdge } from './gamepad.js?v=1';
 import { buildWayfind } from './wayfind.js?v=1';
+const LOBBY2_QUALITY = detectQuality();
 installLoader();
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5));
@@ -366,7 +369,7 @@ const arms = [-1, 1].map(s => {
   return a;
 });
 const legs = [-1, 1].map(s => { const l = add(new THREE.SphereGeometry(0.16, 24, 16), pearl, s * 0.2, 0.12, -0.03); l.scale.set(1, 0.75, 1.2); return l; });
-scene.add(avatar);
+scene.add(avatar); avatar.userData.lobby2keep = true;
 rig.visible = false; // step 5: droid retired, replaced by the digital wisp below
 // ---- Digital wisp (default avatar until a collection is picked) ----
 // ~human height (core ~1.2 m up), translucent cyan orb + additive halo + cheap point-sprite trail.
@@ -817,7 +820,10 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 const perf = initPerf({ renderer, bloom, scene, sun });
 composer.addPass(new OutputPass());
+const lobby2Bokeh = installLobby2Composer({ composer, scene, camera, bloom, quality: LOBBY2_QUALITY });
 const lobbyLook = createLook({ renderer, scene, composer, bloom, sun });
+applyIndoorAtmosphere({ scene, renderer, hemi, sun, quality: LOBBY2_QUALITY });
+loadLobbyHdri(renderer, scene, LOBBY2_QUALITY).then(() => { lobbyLook.setHdri(scene.environment); lobbyLook.apply('realistic'); }).catch(err => console.warn('Lobby 2.0 HDRI', err));
 const envFeel = createImpactFeel(scene, camera); window.__envFeel = envFeel;
 
 
@@ -848,7 +854,7 @@ const nearest = () => interactables.find(i => Math.hypot(pos.x - i.x, pos.z - i.
 const overlay = document.getElementById('overlay'), viewname = document.getElementById('viewname');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
-const floorAt = (x, z, y = 0) => { const a = aptFloor(x, z, y); if (a !== null) return a; return (Math.hypot(x, z) < PLAZA_R || inLot(x, z)) ? FLOOR : groundH(x, z); };
+const floorAt = (x, z, y = 0) => { const a = aptFloor(x, z, y); if (a !== null) return a; return FLOOR; };
 window.__lobby.floorAt = floorAt; window.__lobby.FLOOR = FLOOR;
 window.__lobby.teleport = (x, z, yw) => { pos.set(x, floorAt(x, z, pos.y), z); if (yw != null) yaw = yw; };
 
@@ -1153,7 +1159,8 @@ let walkT = 0, eyeY = null, simT = 0, recIn = null, recStep = 0;
 document.getElementById('aura').addEventListener('click', e => { const on = localStorage.getItem('ledgerAura') === 'off'; localStorage.setItem('ledgerAura', on ? 'on' : 'off'); e.currentTarget.textContent = `+1 AURA: ${on ? 'ON' : 'OFF'}`; e.currentTarget.setAttribute('aria-pressed', on); if (char3d && char3d.userData.auraSet) char3d.userData.auraSet(on); e.currentTarget.blur(); });
 const boundary = makeBoundary(h => { pos.set(h.x, FLOOR, h.z); vy = 0; ctl.vy = 0; ctl.vel.set(0, 0, 0); yaw = h.yaw; });
 let REC_DT = qs.get('rec') ? 1 / 15 : 0;
-initDayCycle({ scene, renderer, hemi, sun }); // v34 day/night
+// Lobby 2.0 indoor lighting stays locked; outdoor day/night would wash the lounge.
+applyIndoorAtmosphere({ scene, renderer, hemi, sun, quality: LOBBY2_QUALITY });
 
 // Quality toggle: phones default low; fake bloom on, composer bloom off
 // Wrap apply — hudmenus/unityfeel overwrite onchange and would drop lobbyLife caps
@@ -1173,6 +1180,21 @@ initDayCycle({ scene, renderer, hemi, sun }); // v34 day/night
     else applyEnvQ(!!perf.low);
   }
 }
+
+const lobby2 = buildLobby2World(scene, { FLOOR, colliders, quality: LOBBY2_QUALITY });
+stripOutdoorColliders(colliders);
+hideLegacyWorld(scene);
+setTimeout(() => hideLegacyWorld(scene), 800);
+setTimeout(() => hideLegacyWorld(scene), 2400);
+bindQualityToggle({
+  startQuality: LOBBY2_QUALITY,
+  onChange: (quality) => {
+    applyIndoorAtmosphere({ scene, renderer, hemi, sun, quality });
+    if (lobby2Bokeh) lobby2Bokeh.enabled = !!quality;
+    if (lobby2.reflector) lobby2.reflector.visible = !!quality;
+    bloom.strength = quality ? 0.18 : 0.08;
+  }
+});
 
 renderer.setAnimationLoop(() => {
   if (REC_DT) { if (recStep <= 0) return; recStep--; }
@@ -1265,6 +1287,10 @@ renderer.setAnimationLoop(() => {
   boundary(pos.x, pos.z, dt); updateWisp(t, dt); updateSkin(t, dt); eggs.update(t); world6.update(t); world7.update(t, (thirdPerson || frontView) ? avatar : camera);
   envFeel && envFeel.update(dt); envAtmos && envAtmos.update(t, dt);
   lobbyLife && lobbyLife.update(t, dt);
+  if (lobby2Bokeh && lobby2Bokeh.uniforms) {
+    const focus = thirdPerson ? 6.2 : 8.4;
+    lobby2Bokeh.uniforms.focus.value = focus;
+  }
   composer.render();
   if (window.__paintDone) { const d = window.__paintDone; window.__paintDone = null; d(); }
 });

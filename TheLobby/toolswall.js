@@ -42,7 +42,7 @@ function headerTex(THREE) {
 }
 
 function buildWall(scene, THREE, FLOOR) {
-  const group = new THREE.Group(); group.name = 'toolswall';
+  const group = new THREE.Group(); group.name = 'toolswall'; group.userData.lobby2keep = true;
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(5.6, 0.85),
     new THREE.MeshBasicMaterial({ map: headerTex(THREE), transparent: true, toneMapped: false })
